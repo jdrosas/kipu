@@ -77,3 +77,65 @@ export function yearRange(offset = 0) {
   const year = new Date().getFullYear() + offset;
   return { year, start: `${year}-01-01`, end: `${year + 1}-01-01` };
 }
+
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+// "2026-12-31" + 1 -> "2027-01-01"
+export const addDaysISO = (iso: string, n: number) => toISODate(addDays(fromISODate(iso), n));
+
+// Día desplazado `offset` días del actual: [start, end) igual que monthRange.
+export function dayRange(offset = 0) {
+  const d = addDays(new Date(), offset);
+  return { start: toISODate(d), end: toISODate(addDays(d, 1)) };
+}
+
+// Semana (de lunes a domingo) desplazada `offset` semanas de la actual: [start, end).
+const weekStart = (offset: number) => {
+  const now = new Date();
+  return addDays(now, -((now.getDay() + 6) % 7) + offset * 7); // getDay(): domingo = 0 -> 6 días desde el lunes
+};
+export function weekRange(offset = 0) {
+  const s = weekStart(offset);
+  return { start: toISODate(s), end: toISODate(addDays(s, 7)) };
+}
+
+// "21 – 27 dic 2026"; si cruza de mes o año, cada extremo lleva lo suyo: "28 dic 2026 – 3 ene 2027".
+// `last` es inclusivo (el último día que se ve).
+export function rangeLabel(start: string, last: string) {
+  const a = fromISODate(start);
+  const b = fromISODate(last);
+  // ponytail: día y mes por separado; Intl con ambos a la vez mete «de» («27 de dic») y varía según el motor.
+  const dm = (d: Date) => `${d.getDate()} ${monthShortFmt.format(d).replace('.', '')}`;
+  if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
+    if (a.getDate() === b.getDate()) return `${dm(a)} ${a.getFullYear()}`;
+    return `${a.getDate()} – ${dm(b)} ${b.getFullYear()}`;
+  }
+  const sameYear = a.getFullYear() === b.getFullYear();
+  return `${dm(a)}${sameYear ? '' : ` ${a.getFullYear()}`} – ${dm(b)} ${b.getFullYear()}`;
+}
+
+export type RangeKind = 'day' | 'week' | 'month' | 'year';
+
+export function rangeOf(kind: RangeKind, offset: number) {
+  if (kind === 'day') return dayRange(offset);
+  if (kind === 'week') return weekRange(offset);
+  if (kind === 'month') return monthRange(offset);
+  return yearRange(offset);
+}
+
+// Título del período: "mié, 23 dic 2026", "21 – 27 dic 2026", "Diciembre 2026" o "2026".
+export function rangeTitle(kind: RangeKind, offset: number) {
+  if (kind === 'day') return formatDate(dayRange(offset).start);
+  if (kind === 'week') {
+    const s = weekStart(offset);
+    return rangeLabel(toISODate(s), toISODate(addDays(s, 6)));
+  }
+  if (kind === 'month') return monthLabel(offset);
+  return String(yearRange(offset).year);
+}
+
+const compactFmt = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
+
+// 49500000 -> "49,5 M"; por debajo del millón se muestra completo ("$ 850.000").
+// ponytail: a mano y no con notation:'compact' porque no sé si Hermes lo soporta en el teléfono.
+export const formatCompact = (n: number) => (Math.abs(n) >= 1_000_000 ? `${compactFmt.format(n / 1_000_000)} M` : formatCOP(n));

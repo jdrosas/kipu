@@ -96,6 +96,14 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE schedules ADD COLUMN anchor_day INTEGER NOT NULL DEFAULT 0;
   `,
+
+  // v4: preferencias de la app (hoy: la cuenta que se ve en Inicio). No va en el respaldo: no son datos del usuario.
+  `
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+  `,
 ];
 
 // Versión actual del esquema: el respaldo la guarda para saber con qué versión de Kipu se creó.

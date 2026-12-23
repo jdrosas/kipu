@@ -45,34 +45,61 @@ export function periodLabel(p: Period) {
   return 'Todo el tiempo';
 }
 
-export type CategoryTotal = { id: number | null; name: string; color: string; total: number };
+export type CategoryTotal = { id: number | null; name: string; color: string; icon: string; total: number };
 
 // Total por categoría, de mayor a menor. Lo que no tiene categoría se agrupa como «Sin categoría».
-export async function getCategoryTotals(db: SQLiteDatabase, kind: 'expense' | 'income', p: Period): Promise<CategoryTotal[]> {
-  const range = periodRange(p);
+// `range` null = todo el tiempo; `accountId` null = todas las cuentas. Las transferencias nunca entran:
+// se filtra por kind (gasto/ingreso) y ellas no tienen categoría.
+async function categoryTotals(
+  db: SQLiteDatabase,
+  kind: 'expense' | 'income',
+  range: { start: string; end: string } | null,
+  accountId: number | null,
+) {
+  const params: (string | number)[] = [kind];
+  let where = '';
+  if (range) {
+    where += ' AND t.date >= ? AND t.date < ?';
+    params.push(range.start, range.end);
+  }
+  if (accountId !== null) {
+    where += ' AND t.account_id = ?';
+    params.push(accountId);
+  }
   return db.getAllAsync<CategoryTotal>(
     `SELECT t.category_id AS id, COALESCE(c.name, 'Sin categoría') AS name,
-       COALESCE(c.color, '#6B7280') AS color, SUM(t.amount) AS total
+       COALESCE(c.color, '#6B7280') AS color, COALESCE(c.icon, 'ellipsis-horizontal') AS icon, SUM(t.amount) AS total
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-     WHERE t.kind = ? ${range ? 'AND t.date >= ? AND t.date < ?' : ''}
+     WHERE t.kind = ?${where}
      GROUP BY t.category_id
      ORDER BY total DESC`,
-    range ? [kind, range.start, range.end] : [kind],
+    params,
   );
 }
 
-export type Slice = { key: string; name: string; color: string; total: number; percent: number };
+export const getCategoryTotals = (db: SQLiteDatabase, kind: 'expense' | 'income', p: Period) =>
+  categoryTotals(db, kind, periodRange(p), null);
+
+// Inicio: rango [start, end) cualquiera, de una cuenta o de todas.
+export const getCategoryTotalsRange = (
+  db: SQLiteDatabase,
+  kind: 'expense' | 'income',
+  range: { start: string; end: string },
+  accountId: number | null,
+) => categoryTotals(db, kind, range, accountId);
+
+export type Slice = { key: string; name: string; color: string; icon: string; total: number; percent: number };
 
 // ponytail: se muestran las `max` mayores y el resto se junta en «Otras»; con 20+ categorías una dona
 // de 20 tajadas finas no se lee y la lista de abajo sería interminable.
 export function toSlices(rows: CategoryTotal[], max = 8): { slices: Slice[]; total: number } {
   const total = rows.reduce((s, r) => s + r.total, 0);
   const pct = (v: number) => (total > 0 ? (v / total) * 100 : 0);
-  const top = rows.slice(0, max).map((r) => ({ key: String(r.id ?? 'none'), name: r.name, color: r.color, total: r.total, percent: pct(r.total) }));
+  const top = rows.slice(0, max).map((r) => ({ key: String(r.id ?? 'none'), name: r.name, color: r.color, icon: r.icon, total: r.total, percent: pct(r.total) }));
   const rest = rows.slice(max);
   if (rest.length > 0) {
     const sum = rest.reduce((s, r) => s + r.total, 0);
-    top.push({ key: 'rest', name: `Otras (${rest.length})`, color: '#9CA3AF', total: sum, percent: pct(sum) });
+    top.push({ key: 'rest', name: `Otras (${rest.length})`, color: '#9CA3AF', icon: 'ellipsis-horizontal', total: sum, percent: pct(sum) });
   }
   return { slices: top, total };
 }
