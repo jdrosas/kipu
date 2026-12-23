@@ -5,15 +5,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 
 import { withAlpha } from '@/color';
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/tabBarSpace';
-import { shadow, space, useTheme } from '@/theme';
+import { shadow, space, spring, useTheme } from '@/theme';
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const PAD = 6; // margen interior de la píldora
 const PILL_INSET = 4; // la pastilla activa es un poco más angosta que su pestaña
-// Resorte corto y suave. Reanimated usa ReduceMotion.System por defecto: con «reducir movimiento» activo en el
-// teléfono las animaciones saltan directo al final, sin código extra.
-const SPRING = { damping: 26, stiffness: 300, mass: 1 };
 
 // El `tabBarHideOnKeyboard` de React Navigation solo lo lee la barra por defecto; con una propia hay que ocultarla a mano.
 // ponytail: eventos Did* en ambas plataformas (la app es solo Android).
@@ -45,7 +42,7 @@ function Item({ label, focused, icon, onPress, onLongPress }: {
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={() => press.set(withTiming(0.92, { duration: 90 }))}
-      onPressOut={() => press.set(withSpring(1, SPRING))}
+      onPressOut={() => press.set(withSpring(1, spring))}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: focused }}
@@ -72,7 +69,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
   // `progress` es el índice (fraccionario mientras anima); iniciar en el índice actual evita que la pastilla "entre" al montar.
   const progress = useSharedValue(state.index);
   useEffect(() => {
-    progress.set(withSpring(state.index, SPRING));
+    progress.set(withSpring(state.index, spring));
   }, [state.index, progress]);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: progress.get() * itemW }] }));
 

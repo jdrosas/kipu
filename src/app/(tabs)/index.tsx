@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccounts } from '@/accounts';
@@ -13,10 +14,11 @@ import { HomeBreakdown } from '@/components/HomeBreakdown';
 import { Pending } from '@/components/Pending';
 import { TransactionRow } from '@/components/TransactionRow';
 import { formatCOP } from '@/format';
+import type { IconName } from '@/icons';
 import { getDueSchedules } from '@/schedules';
 import { getSetting, setSetting } from '@/settings';
 import { useTabBarSpace } from '@/tabBarSpace';
-import { radius, space, useTheme } from '@/theme';
+import { radius, space, typography, useTheme } from '@/theme';
 import { getRecentTransactions } from '@/transactions';
 import { useFocusQuery } from '@/useFocusQuery';
 
@@ -31,6 +33,31 @@ function SectionHeader({ title, action, onAction }: { title: string; action?: st
         </Pressable>
       )}
     </View>
+  );
+}
+
+// Saldo grande. Al cambiar el valor (cuenta distinta) hace un fundido corto con leve subida; no anima la primera
+// carga (`ready` aún falso) ni el primer valor real. Reanimated respeta «reducir movimiento» por defecto.
+function Balance({ value, ready, color }: { value: number; ready: boolean; color: string }) {
+  const shown = useRef<number | null>(null);
+  const fade = useSharedValue(1);
+  useEffect(() => {
+    if (!ready) return;
+    if (shown.current !== null && shown.current !== value) {
+      fade.set(0);
+      fade.set(withTiming(1, { duration: 220 }));
+    }
+    shown.current = value;
+  }, [value, ready, fade]);
+  const style = useAnimatedStyle(() => ({ opacity: fade.get(), transform: [{ translateY: (1 - fade.get()) * 8 }] }));
+  return (
+    <Animated.Text
+      style={[styles.balance, { color }, style]}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      accessibilityLabel={`Saldo ${formatCOP(value)}`}>
+      {formatCOP(value)}
+    </Animated.Text>
   );
 }
 
@@ -74,15 +101,16 @@ export default function Inicio() {
           <Pressable
             onPress={() => setPicking(true)}
             accessibilityRole="button"
-            accessibilityLabel={`Cuenta: ${selected ? selected.name : 'Total'}. Cambiar cuenta`}
-            hitSlop={8}
-            style={styles.selector}>
-            <Text style={[styles.accountName, { color: c.textMuted }]}>{selected ? selected.name : 'Total'}</Text>
-            <Ionicons name="chevron-down" size={18} color={c.textMuted} />
+            accessibilityLabel={`Cuenta: ${selected ? selected.name : 'Total'}, cambiar`}
+            style={[styles.selector, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Ionicons name={(selected?.icon as IconName | undefined) ?? 'wallet-outline'} size={18} color={selected?.color ?? c.primary} />
+            <Text style={[styles.accountName, { color: c.text }]} numberOfLines={1}>
+              {selected ? selected.name : 'Total'}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color={c.textMuted} />
           </Pressable>
-          <Text style={[styles.balance, { color: c.text }]} accessibilityLabel={`Saldo ${formatCOP(balance)}`}>
-            {formatCOP(balance)}
-          </Text>
+          <Text style={[styles.balanceLabel, { color: c.textMuted }]}>{selected ? 'Saldo de la cuenta' : 'Saldo total'}</Text>
+          <Balance value={balance} ready={ready} color={c.text} />
         </View>
 
         {ready && <HomeBreakdown accountId={selected?.id ?? null} />}
@@ -128,10 +156,21 @@ export default function Inicio() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: space.md, gap: space.sm }, // el paddingBottom (barra flotante + botón +) se calcula en el componente
-  header: { gap: space.xs, paddingVertical: space.sm },
-  selector: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
-  accountName: { fontSize: 16, fontWeight: '600' },
-  balance: { fontSize: 34, fontWeight: '800' },
+  header: { alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
+  // maxWidth 100%: un nombre largo se trunca dentro de la píldora sin empujar ni descentrar nada.
+  selector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 44,
+    maxWidth: '100%',
+    paddingHorizontal: space.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+  },
+  accountName: { ...typography.body, fontWeight: '600', flexShrink: 1 },
+  balanceLabel: { ...typography.caption, marginTop: space.xs },
+  balance: { fontSize: 36, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center', alignSelf: 'stretch' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
   section: { fontSize: 18, fontWeight: '700' },
   empty: {

@@ -1,8 +1,15 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { Chip } from '@/components/Chip';
 import { Donut } from '@/components/Donut';
@@ -18,7 +25,7 @@ import {
 } from '@/format';
 import type { IconName } from '@/icons';
 import { getCategoryTotalsRange, toSlices } from '@/stats';
-import { radius, space, useTheme } from '@/theme';
+import { radius, space, spring, useTheme } from '@/theme';
 import { useFocusQuery } from '@/useFocusQuery';
 
 type Kind = 'expense' | 'income';
@@ -36,6 +43,25 @@ const PERIODS: { value: RangeKind; label: string }[] = [
   { value: 'year', label: 'Año' },
 ];
 
+// El color del texto pasa de apagado a primario según qué tan cerca está el subrayado de esta pestaña.
+function KindTab({ label, index, selected, progress, onPress }: {
+  label: string;
+  index: number;
+  selected: boolean;
+  progress: SharedValue<number>;
+  onPress: () => void;
+}) {
+  const c = useTheme();
+  const text = useAnimatedStyle(() => ({
+    color: interpolateColor(Math.min(Math.abs(progress.get() - index), 1), [0, 1], [c.primary, c.textMuted]),
+  }));
+  return (
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected }} style={styles.tab}>
+      <Animated.Text style={[styles.tabText, text]}>{label}</Animated.Text>
+    </Pressable>
+  );
+}
+
 // Gastos/Ingresos por categoría de la cuenta elegida (null = todas), con período navegable.
 // El período y la pestaña viven aquí; solo la cuenta se guarda (en Inicio).
 export function HomeBreakdown({ accountId }: { accountId: number | null }) {
@@ -44,6 +70,15 @@ export function HomeBreakdown({ accountId }: { accountId: number | null }) {
   const [period, setPeriod] = useState<RangeKind>('month');
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState<Custom | null>(null); // si hay rango propio, manda sobre period/offset
+
+  // Mismo patrón que la barra flotante: `progress` es el índice de la pestaña (fraccionario mientras anima) y arranca en
+  // el actual para que el subrayado no "entre" al montar.
+  const [tabsWidth, setTabsWidth] = useState(0);
+  const progress = useSharedValue(KINDS.findIndex((k) => k.value === kind));
+  useEffect(() => {
+    progress.set(withSpring(KINDS.findIndex((k) => k.value === kind), spring));
+  }, [kind, progress]);
+  const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: progress.get() * (tabsWidth / KINDS.length) }] }));
 
   const { start, end } = custom ? { start: custom.start, end: addDaysISO(custom.last, 1) } : rangeOf(period, offset);
   const query = useCallback((db: SQLiteDatabase) => getCategoryTotalsRange(db, kind, { start, end }, accountId), [kind, start, end, accountId]);
@@ -87,20 +122,17 @@ export function HomeBreakdown({ accountId }: { accountId: number | null }) {
 
   return (
     <>
-      <View style={[styles.tabs, { borderBottomColor: c.border }]}>
-        {KINDS.map((k) => {
-          const on = kind === k.value;
-          return (
-            <Pressable
-              key={k.value}
-              onPress={() => setKind(k.value)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={[styles.tab, { borderBottomColor: on ? c.primary : 'transparent' }]}>
-              <Text style={{ color: on ? c.primary : c.textMuted, fontWeight: '700', fontSize: 16 }}>{k.label}</Text>
-            </Pressable>
-          );
-        })}
+      <View
+        accessibilityRole="tablist"
+        onLayout={(e) => setTabsWidth(e.nativeEvent.layout.width)}
+        style={[styles.tabs, { borderBottomColor: c.border }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.indicator, { width: tabsWidth / KINDS.length, backgroundColor: c.primary }, indicator]}
+        />
+        {KINDS.map((k, i) => (
+          <KindTab key={k.value} label={k.label} index={i} selected={kind === k.value} progress={progress} onPress={() => setKind(k.value)} />
+        ))}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -165,7 +197,9 @@ export function HomeBreakdown({ accountId }: { accountId: number | null }) {
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: space.sm + 2, borderBottomWidth: 3 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: space.sm + 2 },
+  tabText: { fontWeight: '700', fontSize: 16 },
+  indicator: { position: 'absolute', left: 0, bottom: 0, height: 3 },
   chips: { flexDirection: 'row', gap: space.sm },
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.md },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

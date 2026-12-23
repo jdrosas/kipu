@@ -19,6 +19,10 @@ export const typography = {
   caption: { fontSize: 13, fontWeight: '500' },
 } as const satisfies Record<string, TextStyle>;
 
+// Resorte corto y suave de los indicadores animados (barra flotante, pestañas de Inicio). Reanimated usa
+// ReduceMotion.System por defecto: con «reducir movimiento» activo en el teléfono salta directo al final.
+export const spring = { damping: 26, stiffness: 300, mass: 1 };
+
 // Sombras (iOS: shadow*, Android: elevation).
 export const shadow = {
   sm: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 3, elevation: 2 },
