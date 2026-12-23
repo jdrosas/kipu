@@ -63,3 +63,17 @@ export function monthLabel(offset = 0) {
   const month = monthFmt.format(d);
   return `${month[0].toUpperCase()}${month.slice(1)} ${d.getFullYear()}`;
 }
+
+const monthShortFmt = new Intl.DateTimeFormat('es-CO', { month: 'short' });
+
+// "Dic" (mes abreviado, para ejes de gráficos)
+export function monthShort(offset = 0) {
+  const s = monthShortFmt.format(monthStart(offset)).replace('.', '');
+  return `${s[0].toUpperCase()}${s.slice(1)}`;
+}
+
+// Año desplazado `offset` años del actual: rango [start, end) igual que monthRange.
+export function yearRange(offset = 0) {
+  const year = new Date().getFullYear() + offset;
+  return { year, start: `${year}-01-01`, end: `${year + 1}-01-01` };
+}
