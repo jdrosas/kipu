@@ -35,9 +35,77 @@ const LIST_SQL = `
   LEFT JOIN accounts ta ON ta.id = t.to_account_id
   LEFT JOIN categories c ON c.id = t.category_id`;
 
+// Filtros de la lista de movimientos. `null` = sin filtrar por ese criterio.
+export type TxFilter = {
+  text: string; // se busca en el comentario
+  month: number | null; // desplazamiento de mes (0 = el actual); null = todo el tiempo
+  kind: TxKind | null;
+  accountId: number | null; // en una transferencia coincide tanto la cuenta de origen como la de destino
+  categoryId: number | 'none' | null; // 'none' = movimientos sin categoría
+  tagId: number | null;
+};
+
+export const NO_FILTER: TxFilter = { text: '', month: null, kind: null, accountId: null, categoryId: null, tagId: null };
+
+// Cuántos criterios del panel «Filtros» están activos (el texto y el mes tienen su propio control en pantalla).
+export const panelFilterCount = (f: TxFilter) =>
+  [f.kind, f.accountId, f.categoryId, f.tagId].filter((v) => v !== null).length;
+
+export const hasFilter = (f: TxFilter) => f.text.trim() !== '' || f.month !== null || panelFilterCount(f) > 0;
+
+// Todo va con parámetros (?): lo que escribe el usuario nunca se concatena en el SQL.
+function buildWhere(f: TxFilter) {
+  const conds: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (f.month !== null) {
+    const { start, end } = monthRange(f.month); // el rango sobre `date` usa el índice idx_tx_date
+    conds.push('t.date >= ? AND t.date < ?');
+    params.push(start, end);
+  }
+  const text = f.text.trim();
+  if (text) {
+    // ponytail: LIKE ignora mayúsculas solo en ASCII (no en ñ/tildes); suficiente para buscar en comentarios
+    conds.push("t.note LIKE ? ESCAPE '\\'");
+    params.push(`%${text.replace(/[\\%_]/g, '\\$&')}%`); // % y _ escritos por el usuario se buscan tal cual
+  }
+  if (f.kind) {
+    conds.push('t.kind = ?');
+    params.push(f.kind);
+  }
+  if (f.accountId !== null) {
+    conds.push('(t.account_id = ? OR t.to_account_id = ?)');
+    params.push(f.accountId, f.accountId);
+  }
+  if (f.categoryId === 'none') conds.push("t.category_id IS NULL AND t.kind <> 'transfer'");
+  else if (f.categoryId !== null) {
+    conds.push('t.category_id = ?');
+    params.push(f.categoryId);
+  }
+  if (f.tagId !== null) {
+    conds.push('EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id = ?)');
+    params.push(f.tagId);
+  }
+  return { where: conds.length ? `WHERE ${conds.join(' AND ')}` : '', params };
+}
+
+// Cantidad, ingresos y gastos del resultado de un filtro (las transferencias no suman a ingresos ni gastos).
+export async function getFilterSummary(db: SQLiteDatabase, filter: TxFilter) {
+  const { where, params } = buildWhere(filter);
+  const row = await db.getFirstAsync<{ count: number; income: number; expense: number }>(
+    `SELECT COUNT(*) AS count,
+       COALESCE(SUM(CASE WHEN t.kind = 'income' THEN t.amount END), 0) AS income,
+       COALESCE(SUM(CASE WHEN t.kind = 'expense' THEN t.amount END), 0) AS expense
+     FROM transactions t ${where}`,
+    params,
+  );
+  return { count: row?.count ?? 0, income: row?.income ?? 0, expense: row?.expense ?? 0 };
+}
+
 // Lo más reciente primero. `limit` permite cargar por tandas (usa el índice idx_tx_date).
-export async function getTransactions(db: SQLiteDatabase, limit: number): Promise<TxItem[]> {
-  const rows = await db.getAllAsync<TxRaw>(`${LIST_SQL} ORDER BY t.date DESC, t.id DESC LIMIT ?`, limit);
+export async function getTransactions(db: SQLiteDatabase, limit: number, filter: TxFilter = NO_FILTER): Promise<TxItem[]> {
+  const { where, params } = buildWhere(filter);
+  const rows = await db.getAllAsync<TxRaw>(`${LIST_SQL} ${where} ORDER BY t.date DESC, t.id DESC LIMIT ?`, [...params, limit]);
   // `tags` lo genera nuestra propia consulta, siempre es un JSON válido.
   return rows.map((r) => ({ ...r, tags: r.tags ? (JSON.parse(r.tags) as TxTag[]) : [] }));
 }
