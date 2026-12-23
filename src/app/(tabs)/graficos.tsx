@@ -1,13 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, Keyframe } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { withAlpha } from '@/color';
+import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { Donut } from '@/components/Donut';
+import { EmptyState } from '@/components/EmptyState';
 import { MonthBars } from '@/components/MonthBars';
+import { PressableScale } from '@/components/PressableScale';
 import { formatCOP } from '@/format';
+import type { IconName } from '@/icons';
 import {
   ALL_TIME,
   getCategoryTotals,
@@ -15,9 +21,10 @@ import {
   periodLabel,
   toSlices,
   type Period,
+  type Slice,
 } from '@/stats';
 import { useTabBarSpace } from '@/tabBarSpace';
-import { radius, space, typography, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { useFocusQuery } from '@/useFocusQuery';
 
 type View_ = 'general' | 'gastos' | 'ingresos';
@@ -28,15 +35,19 @@ const VIEWS: { value: View_; label: string }[] = [
   { value: 'ingresos', label: 'Ingresos' },
 ];
 
-function Card({ children }: { children: React.ReactNode }) {
-  const c = useTheme();
-  return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>{children}</View>;
-}
-
-function Empty({ text }: { text: string }) {
-  const c = useTheme();
-  return <Text style={{ color: c.textMuted, textAlign: 'center', paddingVertical: space.xl }}>{text}</Text>;
-}
+// Entrada de las primeras filas de la lista de categorías: fundido + subida corta, +30 ms por fila (mismo criterio que
+// Movimientos). Reanimated aplica «reducir movimiento».
+// ponytail: se repite aquí en vez de compartirlo con movimientos.tsx; son 8 líneas y esa pantalla no se toca en esta tanda.
+const ANIMATED_ROWS = 8;
+const ROW_IN = Array.from({ length: ANIMATED_ROWS }, (_, i) =>
+  new Keyframe({
+    from: { opacity: 0, transform: [{ translateY: 12 }] },
+    to: { opacity: 1, transform: [{ translateY: 0 }] },
+  })
+    .duration(220)
+    .delay(i * 30),
+);
+const TITLE_IN = FadeIn.duration(150); // título del período / del mes al cambiar
 
 // ---------- General: ingresos contra gastos, mes a mes ----------
 function General() {
@@ -56,12 +67,12 @@ function General() {
   return (
     <>
       <View style={styles.row}>
-        <Chip label="6 meses" selected={months === 6} onPress={() => { setMonths(6); setPicked(null); }} />
-        <Chip label="12 meses" selected={months === 12} onPress={() => { setMonths(12); setPicked(null); }} />
+        <Chip fit label="6 meses" selected={months === 6} onPress={() => { setMonths(6); setPicked(null); }} />
+        <Chip fit label="12 meses" selected={months === 12} onPress={() => { setMonths(12); setPicked(null); }} />
       </View>
 
-      <Card>
-        <Text style={[styles.cardTitle, { color: c.textMuted }]}>Últimos {months} meses</Text>
+      <Card elevated style={styles.card}>
+        <Text style={[typography.caption, styles.upper, { color: c.textMuted }]}>Últimos {months} meses</Text>
         <View style={styles.totals}>
           <Total label="Ingresos" value={income} color={c.income} />
           <Total label="Gastos" value={expense} color={c.expense} />
@@ -69,10 +80,13 @@ function General() {
         </View>
       </Card>
 
-      <Card>
+      <Card style={styles.card}>
         {hasData ? (
           <>
-            <Text style={[styles.cardTitle, { color: c.text }]}>{m.label}</Text>
+            {/* La clave es el mes: al elegir otro, el título entra con un fundido corto. */}
+            <Animated.Text key={m.label} entering={TITLE_IN} numberOfLines={1} style={[typography.heading, { color: c.text }]}>
+              {m.label}
+            </Animated.Text>
             <View style={styles.totals}>
               <Total label="Ingresos" value={m.income} color={c.income} />
               <Total label="Gastos" value={m.expense} color={c.expense} />
@@ -84,7 +98,7 @@ function General() {
             </View>
           </>
         ) : (
-          <Empty text="Aún no hay movimientos en este periodo." />
+          <EmptyState icon="bar-chart-outline" text="Aún no hay movimientos en este periodo." />
         )}
       </Card>
     </>
@@ -95,8 +109,8 @@ function Total({ label, value, color, signed = false }: { label: string; value: 
   const c = useTheme();
   return (
     <View style={styles.total}>
-      <Text style={{ color: c.textMuted, fontSize: 12 }}>{label}</Text>
-      <Text style={{ color, fontWeight: '700', fontSize: 15 }} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[typography.caption, { color: c.textMuted }]}>{label}</Text>
+      <Text style={[styles.totalValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
         {signed && value > 0 ? '+' : ''}
         {formatCOP(value)}
       </Text>
@@ -109,8 +123,35 @@ function Dot({ color, label }: { color: string; label: string }) {
   return (
     <View style={styles.dotRow}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={{ color: c.textMuted, fontSize: 13 }}>{label}</Text>
+      <Text style={[typography.caption, { color: c.textMuted }]}>{label}</Text>
     </View>
+  );
+}
+
+// Fila de la lista de categorías: mismo círculo con ícono de Inicio, nombre truncado con el porcentaje debajo y el monto a la derecha.
+function CategoryRow({ s, index, noun }: { s: Slice; index: number; noun: string }) {
+  const c = useTheme();
+  const pct = s.percent < 1 ? '<1' : String(Math.round(s.percent));
+  return (
+    // `entering` solo se lee al montar: re-renderizar con los mismos datos no repite la animación.
+    <Animated.View
+      entering={index < ANIMATED_ROWS ? ROW_IN[index] : undefined}
+      accessible
+      accessibilityLabel={`${s.name}: ${formatCOP(s.total)}, ${s.percent < 1 ? 'menos de 1' : Math.round(s.percent)} por ciento de ${noun}`}
+      style={styles.catRow}>
+      <View style={[styles.circle, { backgroundColor: withAlpha(s.color, 0.134) }]}>
+        <Ionicons name={s.icon as IconName} size={22} color={s.color} />
+      </View>
+      <View style={styles.catInfo}>
+        <Text style={[typography.body, styles.catName, { color: c.text }]} numberOfLines={1}>
+          {s.name}
+        </Text>
+        <Text style={[typography.caption, styles.nums, { color: c.textMuted }]}>{pct}%</Text>
+      </View>
+      <Text style={[typography.body, styles.catAmount, { color: c.text }]} numberOfLines={1}>
+        {formatCOP(s.total)}
+      </Text>
+    </Animated.View>
   );
 }
 
@@ -119,54 +160,66 @@ function ByCategory({ kind, period, onPeriod }: { kind: 'expense' | 'income'; pe
   const c = useTheme();
   const query = useCallback((db: SQLiteDatabase) => getCategoryTotals(db, kind, period), [kind, period]);
   const rows = useFocusQuery(query);
-  const { slices, total } = toSlices(rows ?? []);
+  const { slices, total } = useMemo(() => toSlices(rows ?? []), [rows]);
   const noun = kind === 'expense' ? 'gastos' : 'ingresos';
   const step = (d: number) => onPeriod({ ...period, offset: period.offset + d });
+  const title = periodLabel(period);
+  // Firma de los datos: las filas se remontan (y vuelven a entrar) solo si cambian; recargar al volver a la pestaña con
+  // los mismos datos no re-anima.
+  const signature = slices.map((s) => `${s.key}:${s.total}`).join('|');
 
   return (
     <>
       <View style={styles.row}>
-        <Chip label="Mes" selected={period.kind === 'month'} onPress={() => onPeriod({ kind: 'month', offset: 0 })} />
-        <Chip label="Año" selected={period.kind === 'year'} onPress={() => onPeriod({ kind: 'year', offset: 0 })} />
-        <Chip label="Todo" selected={period.kind === 'all'} onPress={() => onPeriod(ALL_TIME)} />
+        <Chip fit label="Mes" selected={period.kind === 'month'} onPress={() => onPeriod({ kind: 'month', offset: 0 })} />
+        <Chip fit label="Año" selected={period.kind === 'year'} onPress={() => onPeriod({ kind: 'year', offset: 0 })} />
+        <Chip fit label="Todo" selected={period.kind === 'all'} onPress={() => onPeriod(ALL_TIME)} />
       </View>
 
-      <View style={styles.nav}>
-        {period.kind !== 'all' && (
-          <Pressable onPress={() => step(-1)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Periodo anterior">
+      {/* ponytail: la píldora de período repite el estilo de Movimientos; no se extrae porque esa pantalla no se toca ahora. */}
+      <View style={[styles.nav, { backgroundColor: c.surface, borderColor: c.border }]}>
+        {period.kind !== 'all' ? (
+          <PressableScale onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel="Periodo anterior" style={styles.arrow}>
             <Ionicons name="chevron-back" size={24} color={c.text} />
-          </Pressable>
+          </PressableScale>
+        ) : (
+          <View style={styles.arrow} />
         )}
-        <Text style={[styles.navLabel, { color: c.text }]}>{periodLabel(period)}</Text>
-        {period.kind !== 'all' && (
-          <Pressable onPress={() => step(1)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Periodo siguiente">
+        {/* La clave es el período: al cambiarlo el título entra con un fundido corto. */}
+        <Animated.Text
+          key={title}
+          entering={TITLE_IN}
+          numberOfLines={1}
+          accessibilityLiveRegion="polite"
+          style={[typography.heading, styles.navLabel, { color: c.text }]}>
+          {title}
+        </Animated.Text>
+        {period.kind !== 'all' ? (
+          <PressableScale onPress={() => step(1)} accessibilityRole="button" accessibilityLabel="Periodo siguiente" style={styles.arrow}>
             <Ionicons name="chevron-forward" size={24} color={c.text} />
-          </Pressable>
+          </PressableScale>
+        ) : (
+          <View style={styles.arrow} />
         )}
       </View>
 
       {rows && (
-        <Card>
+        <Card elevated style={styles.card}>
           {total === 0 ? (
-            <Empty text={`No hay ${noun} en este periodo.`} />
+            <EmptyState icon="pie-chart-outline" text={`No hay ${noun} en este periodo.`} />
           ) : (
             <>
               <View style={styles.donut}>
-                <Donut slices={slices.map((s) => ({ color: s.color, value: s.total }))}>
-                  <Text style={{ color: c.textMuted, fontSize: 13 }}>Total {noun}</Text>
-                  <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit>
+                <Donut animate slices={slices.map((s) => ({ color: s.color, value: s.total }))}>
+                  <Text style={[typography.caption, { color: c.textMuted }]}>Total {noun}</Text>
+                  <Text style={[styles.donutTotal, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>
                     {formatCOP(total)}
                   </Text>
                 </Donut>
               </View>
 
-              {slices.map((s) => (
-                <View key={s.key} style={styles.legendRow} accessible accessibilityLabel={`${s.name}: ${formatCOP(s.total)}, ${Math.round(s.percent)} por ciento`}>
-                  <View style={[styles.dot, { backgroundColor: s.color }]} />
-                  <Text style={[styles.legendName, { color: c.text }]} numberOfLines={1}>{s.name}</Text>
-                  <Text style={{ color: c.textMuted, width: 44, textAlign: 'right' }}>{s.percent < 1 ? '<1' : Math.round(s.percent)}%</Text>
-                  <Text style={{ color: c.text, fontWeight: '600', minWidth: 96, textAlign: 'right' }}>{formatCOP(s.total)}</Text>
-                </View>
+              {slices.map((s, i) => (
+                <CategoryRow key={`${signature}#${s.key}`} s={s} index={i} noun={noun} />
               ))}
             </>
           )}
@@ -184,10 +237,10 @@ export default function Graficos() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.background }]}>
-      <Text style={[styles.title, { color: c.text }]}>Gráficos</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Gráficos</Text>
       <View style={[styles.row, styles.tabs]}>
         {VIEWS.map((v) => (
-          <Chip key={v.value} label={v.label} selected={view === v.value} onPress={() => setView(v.value)} />
+          <Chip key={v.value} fit label={v.label} selected={view === v.value} onPress={() => setView(v.value)} />
         ))}
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.md }]}>
@@ -207,16 +260,32 @@ const styles = StyleSheet.create({
   tabs: { paddingHorizontal: space.md, paddingTop: space.sm },
   content: { padding: space.md, gap: space.md },
   row: { flexDirection: 'row', gap: space.sm },
-  card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.md },
-  cardTitle: { fontSize: 14, fontWeight: '700' },
+  card: { gap: space.md },
+  upper: { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   totals: { flexDirection: 'row', gap: space.md },
   total: { flex: 1 },
+  totalValue: { ...typography.body, fontWeight: '700', fontVariant: ['tabular-nums'] },
   legend: { flexDirection: 'row', gap: space.md, justifyContent: 'center' },
   dotRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md },
-  navLabel: { fontSize: 16, fontWeight: '700', minWidth: 150, textAlign: 'center' },
+  // Píldora de período: flechas de 44 px de área táctil a los lados y el título centrado (igual que Movimientos).
+  nav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: space.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+  },
+  arrow: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  navLabel: { flex: 1, textAlign: 'center' },
   donut: { alignItems: 'center', paddingVertical: space.sm },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  legendName: { flex: 1 },
+  donutTotal: { ...typography.heading, fontSize: 22, fontVariant: ['tabular-nums'], maxWidth: 140 },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  catInfo: { flex: 1, gap: 2 },
+  catName: { fontWeight: '600' },
+  nums: { fontVariant: ['tabular-nums'] },
+  // Monto pegado a la derecha, sin partirse ni encogerse; cifras tabulares para que las columnas se lean parejas.
+  catAmount: { fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 0, textAlign: 'right' },
 });
