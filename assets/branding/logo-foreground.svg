@@ -1,16 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Quipu: cordón principal con tres cordones colgantes y nudos. Contenido dentro del 66% central (zona segura del ícono adaptativo). -->
-  <g transform="translate(0,-25)" stroke-linecap="round">
-    <path d="M250 340H774" stroke="#FFFFFF" stroke-width="34" fill="none"/>
-    <g stroke="#FFFFFF" stroke-width="28" fill="none">
-      <path d="M330 340V650"/>
-      <path d="M512 340V730"/>
-      <path d="M694 340V600"/>
+  <!-- Quipu: cordón principal con tres cordones colgantes y nudos dorados. Contenido dentro del 66% central (174..850 px, zona segura del ícono adaptativo). -->
+  <defs>
+    <radialGradient id="k" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#FFF6B0"/><stop offset="0.45" stop-color="#FFD60A"/><stop offset="1" stop-color="#F59E0B"/></radialGradient>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#023B28" flood-opacity="0.45"/></filter>
+  </defs>
+  <g stroke-linecap="round" filter="url(#s)">
+    <path d="M200 262H824" stroke="#FFFFFF" stroke-width="52" fill="none"/>
+    <g stroke="#FFFFFF" stroke-width="42" fill="none">
+      <path d="M300 262V660"/>
+      <path d="M512 262V780"/>
+      <path d="M724 262V620"/>
     </g>
-    <g fill="#FBBF24">
-      <circle cx="330" cy="450" r="31"/><circle cx="330" cy="550" r="31"/>
-      <circle cx="512" cy="450" r="31"/><circle cx="512" cy="550" r="31"/><circle cx="512" cy="650" r="31"/>
-      <circle cx="694" cy="450" r="31"/><circle cx="694" cy="530" r="31"/>
+    <g fill="url(#k)" stroke="#D97706" stroke-width="5">
+      <circle cx="300" cy="420" r="46"/><circle cx="300" cy="535" r="46"/>
+      <circle cx="512" cy="420" r="46"/><circle cx="512" cy="535" r="46"/><circle cx="512" cy="650" r="46"/>
+      <circle cx="724" cy="420" r="46"/><circle cx="724" cy="535" r="46"/>
     </g>
   </g>
 </svg>
