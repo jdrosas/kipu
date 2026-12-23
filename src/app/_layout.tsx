@@ -68,6 +68,7 @@ export default function RootLayout() {
           <Stack.Screen name="cuenta" options={MODAL} />
           <Stack.Screen name="categorias" options={{ headerShown: true, title: 'Categorías' }} />
           <Stack.Screen name="categoria" options={MODAL} />
+          <Stack.Screen name="meta" options={MODAL} />
           <Stack.Screen name="etiquetas" options={{ headerShown: true, title: 'Etiquetas' }} />
           <Stack.Screen name="etiqueta" options={MODAL} />
         </Stack>

@@ -9,6 +9,7 @@ const TABS = [
   { name: 'index', title: 'Inicio', on: 'home', off: 'home-outline' },
   { name: 'movimientos', title: 'Movimientos', on: 'swap-vertical', off: 'swap-vertical-outline' },
   { name: 'graficos', title: 'Gráficos', on: 'pie-chart', off: 'pie-chart-outline' },
+  { name: 'plan', title: 'Plan', on: 'flag', off: 'flag-outline' },
   { name: 'ajustes', title: 'Ajustes', on: 'settings', off: 'settings-outline' },
 ] as const;
 

@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { COLOR_PRESETS, withAlpha } from '@/color';
+import { AmountField } from '@/components/AmountField';
 import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { ColorPicker } from '@/components/ColorPicker';
 import { Field, FormGroup } from '@/components/Field';
 import { IconPicker } from '@/components/IconPicker';
@@ -33,6 +35,7 @@ export default function Categoria() {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<string>(DEFAULT_CATEGORY_ICON);
   const [color, setColor] = useState(COLOR_PRESETS[0]);
+  const [budget, setBudget] = useState(0); // tope mensual en pesos; 0 = sin presupuesto
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export default function Categoria() {
       setName(k.name);
       setIcon(k.icon);
       setColor(k.color);
+      setBudget(k.budget ?? 0);
     });
   }, [db, categoryId]);
 
@@ -52,7 +56,7 @@ export default function Categoria() {
     setSubmitted(true);
     if (nameError) return;
     try {
-      await saveCategory(db, { name: name.trim(), kind, color, icon }, categoryId);
+      await saveCategory(db, { name: name.trim(), kind, color, icon, budget: kind === 'expense' && budget > 0 ? budget : null }, categoryId);
       router.back();
     } catch {
       showAlert('No se pudo guardar', 'Intenta de nuevo.');
@@ -116,11 +120,24 @@ export default function Categoria() {
         <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
       </FormGroup>
 
+      {isExpense && (
+        <>
+          {/* pickAmount solo devuelve montos > 0, así que el tope siempre es un entero válido; «Quitar» lo deja vacío. */}
+          <AmountField index={3} label="Presupuesto mensual (opcional)" amount={budget} color={c.expense} onChange={setBudget} />
+          {budget > 0 && (
+            <View style={styles.row}>
+              <Chip label="Quitar presupuesto" icon="close-outline" selected={false} onPress={() => setBudget(0)} />
+            </View>
+          )}
+        </>
+      )}
+
       {categoryId && <Button label="Eliminar categoría" onPress={remove} variant="danger" />}
     </ListScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row' },
   kind: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs + 2 },
 });

@@ -14,7 +14,7 @@ export type Account = {
 
 // El saldo se calcula aquí, no se guarda: así nunca se desincroniza de los movimientos.
 // Usa los índices idx_tx_account e idx_tx_to_account.
-const SELECT_WITH_BALANCE = `
+export const SELECT_WITH_BALANCE = `
   SELECT a.id, a.name, a.color, a.icon, a.initial_balance, a.archived,
     a.initial_balance
     + COALESCE((SELECT SUM(amount) FROM transactions WHERE account_id = a.id AND kind = 'income'), 0)

@@ -4,9 +4,10 @@ import { useFocusQuery } from '@/useFocusQuery';
 
 export type CategoryKind = 'expense' | 'income';
 
-export type Category = { id: number; name: string; kind: CategoryKind; color: string; icon: string };
+// `budget`: tope mensual en pesos (solo gastos); null = sin presupuesto.
+export type Category = { id: number; name: string; kind: CategoryKind; color: string; icon: string; budget: number | null };
 
-const SELECT = 'SELECT id, name, kind, color, icon FROM categories';
+const SELECT = 'SELECT id, name, kind, color, icon, budget FROM categories';
 
 // Se traen todas (son pocas) y la pantalla filtra por tipo: el cambio Gastos/Ingresos es instantáneo.
 export const getCategories = (db: SQLiteDatabase) => db.getAllAsync<Category>(`${SELECT} ORDER BY id`);
@@ -19,13 +20,13 @@ export type CategoryInput = Omit<Category, 'id'>;
 export async function saveCategory(db: SQLiteDatabase, input: CategoryInput, id?: number) {
   if (id) {
     await db.runAsync(
-      'UPDATE categories SET name = ?, color = ?, icon = ? WHERE id = ?', // el tipo no se cambia: alteraría el significado de sus movimientos
-      input.name, input.color, input.icon, id,
+      'UPDATE categories SET name = ?, color = ?, icon = ?, budget = ? WHERE id = ?', // el tipo no se cambia: alteraría el significado de sus movimientos
+      input.name, input.color, input.icon, input.budget, id,
     );
   } else {
     await db.runAsync(
-      'INSERT INTO categories (name, kind, color, icon) VALUES (?, ?, ?, ?)',
-      input.name, input.kind, input.color, input.icon,
+      'INSERT INTO categories (name, kind, color, icon, budget) VALUES (?, ?, ?, ?, ?)',
+      input.name, input.kind, input.color, input.icon, input.budget,
     );
   }
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
+import { getBudgetStatus } from '@/budgets';
 import { useCategories } from '@/categories';
 import { AmountField } from '@/components/AmountField';
 import { Button } from '@/components/Button';
@@ -12,7 +13,7 @@ import { Chip } from '@/components/Chip';
 import { Field, FormGroup } from '@/components/Field';
 import { ListScreen } from '@/components/ListScreen';
 import { pickDate, showAlert } from '@/dialogs';
-import { formatDate, todayISO, yesterdayISO } from '@/format';
+import { formatCOP, formatDate, todayISO, yesterdayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { syncNotifications } from '@/reminders';
 import { getSchedule } from '@/schedules';
@@ -49,6 +50,8 @@ export default function Movimiento() {
   const [note, setNote] = useState('');
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
+  // Gasto tal como estaba guardado al abrir la edición: sirve para saber si el aviso de presupuesto ya se había dado.
+  const [original, setOriginal] = useState<{ kind: TxKind; amount: number; category_id: number | null; date: string } | null>(null);
 
   // Al editar, carga el movimiento existente en el formulario.
   useEffect(() => {
@@ -63,6 +66,7 @@ export default function Movimiento() {
       setDate(f.date);
       setNote(f.note);
       setTagIds(f.tag_ids);
+      setOriginal({ kind: f.kind, amount: f.amount, category_id: f.category_id, date: f.date });
     });
   }, [db, txId]);
 
@@ -135,9 +139,30 @@ export default function Movimiento() {
         scheduleId,
       );
       if (scheduleId) await syncNotifications(db); // el pago avanzó de fecha: se reprograma su aviso
+      await warnIfOverBudget();
       router.back();
     } catch {
       showAlert('No se pudo guardar', 'Intenta de nuevo.');
+    }
+  }
+
+  // Ya guardado: avisa si ESTE gasto es el que hace pasar el tope mensual de su categoría (una sola vez; no bloquea nada).
+  // El diálogo vive en la raíz, así que sigue visible aunque la pantalla se cierre enseguida.
+  async function warnIfOverBudget() {
+    if (kind !== 'expense' || categoryId === null) return;
+    try {
+      const status = await getBudgetStatus(db, categoryId, date);
+      if (!status || status.spent <= status.budget) return;
+      // `spent` ya incluye el monto nuevo. Antes de guardar, el gasto contaba con su monto anterior solo si era
+      // un gasto de la misma categoría y del mismo mes.
+      const wasCounted =
+        original?.kind === 'expense' && original.category_id === categoryId && original.date.slice(0, 7) === date.slice(0, 7);
+      const before = status.spent - amount + (wasCounted ? original.amount : 0);
+      if (before > status.budget) return;
+      const name = categories.find((k) => k.id === categoryId)?.name ?? 'la categoría';
+      showAlert(`Pasaste el presupuesto de ${name}`, `${formatCOP(status.spent)} de ${formatCOP(status.budget)}`);
+    } catch {
+      // El aviso es un extra: si falla la consulta, el movimiento ya está guardado y no se molesta al usuario.
     }
   }
 

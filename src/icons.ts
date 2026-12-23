@@ -13,6 +13,11 @@ export const ACCOUNT_ICONS = [
 
 export const DEFAULT_ACCOUNT_ICON: IconName = 'wallet-outline';
 
+// Las metas de ahorro reutilizan los de las cuentas, con la bandera y el trofeo primero.
+export const GOAL_ICONS = ['flag-outline', 'trophy-outline', ...ACCOUNT_ICONS] as const satisfies readonly IconName[];
+
+export const DEFAULT_GOAL_ICON: IconName = 'flag-outline';
+
 // Incluye los 12 símbolos de las categorías que vienen por defecto (ver migración v1 en db.ts).
 const CATEGORY_ICONS = [
   'restaurant', 'cart', 'bus', 'car', 'home', 'flash', 'medkit', 'game-controller', 'bag', 'school',

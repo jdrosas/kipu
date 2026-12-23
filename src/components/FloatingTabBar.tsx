@@ -49,7 +49,7 @@ function Item({ label, focused, icon, onPress, onLongPress }: {
       style={styles.item}>
       <Animated.View style={[styles.itemInner, scale]}>
         {icon}
-        <Text style={[styles.label, { color: focused ? c.text : c.textMuted, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
+        <Text style={[styles.label, { color: focused ? c.text : c.textMuted, fontWeight: focused ? '700' : '600' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {label}
         </Text>
       </Animated.View>

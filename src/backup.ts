@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 // Orden de dependencias: cada tabla solo referencia a las que están antes. Al insertar se recorre así,
 // y al borrar en orden inverso. Los nombres de tabla son constantes (nunca vienen del archivo).
-export const BACKUP_TABLES = ['accounts', 'categories', 'tags', 'transactions', 'transaction_tags', 'schedules'] as const;
+export const BACKUP_TABLES = ['accounts', 'goals', 'categories', 'tags', 'transactions', 'transaction_tags', 'schedules'] as const;
 type Table = (typeof BACKUP_TABLES)[number];
 
 type Value = string | number | null;
@@ -15,7 +15,7 @@ export class BackupError extends Error {}
 
 export async function createBackup(db: SQLiteDatabase, schema: number): Promise<string> {
   const tables = {} as Record<Table, Row[]>;
-  // Una sola transacción de lectura: las 6 tablas salen del mismo instante, aunque algo cambie mientras tanto.
+  // Una sola transacción de lectura: todas las tablas salen del mismo instante, aunque algo cambie mientras tanto.
   await db.withTransactionAsync(async () => {
     for (const t of BACKUP_TABLES) tables[t] = await db.getAllAsync<Row>(`SELECT * FROM ${t}`);
   });
@@ -47,7 +47,8 @@ export function parseBackup(text: string, maxSchema: number): Backup {
 
   const tables = {} as Record<Table, Row[]>;
   for (const t of BACKUP_TABLES) {
-    const rows = data.tables[t];
+    // Una tabla ausente es un respaldo de una versión anterior (v1–v4 no traen `goals`): se toma como vacía.
+    const rows = t in data.tables ? data.tables[t] : [];
     if (!Array.isArray(rows)) throw new BackupError(`Al respaldo le falta la sección «${t}».`);
     for (const row of rows) {
       if (!isRecord(row) || !Object.values(row).every(isValue)) {

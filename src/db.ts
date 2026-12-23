@@ -104,6 +104,23 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+
+  // v5: presupuesto mensual por categoría (tope fijo, igual todos los meses; NULL = sin tope) y metas de ahorro.
+  // El progreso de una meta no se guarda: es el saldo de su cuenta. Varias metas pueden compartir cuenta.
+  `
+  ALTER TABLE categories ADD COLUMN budget INTEGER CHECK (budget IS NULL OR budget > 0);
+
+  CREATE TABLE goals (
+    id INTEGER PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    color TEXT NOT NULL,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    target INTEGER NOT NULL CHECK (target > 0),
+    due_date TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  `,
 ];
 
 // Versión actual del esquema: el respaldo la guarda para saber con qué versión de Kipu se creó.
