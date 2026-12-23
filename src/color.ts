@@ -15,6 +15,40 @@ export function hslToHex({ h, s, l }: HSL): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`.toUpperCase();
 }
 
+// Contraste WCAG 2.x (1 a 21) entre dos colores #RRGGBB.
+export function luminance(hex: string): number {
+  const lin = (i: number) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
+}
+
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// Color con transparencia: #RRGGBB + alpha 0-1 → #RRGGBBAA
+export const withAlpha = (hex: string, alpha: number) =>
+  hex + Math.round(alpha * 255).toString(16).padStart(2, '0').toUpperCase();
+
+const INK = '#0B1210'; // «casi negro» para texto sobre colores claros
+// Blanco o casi negro, el que más contraste dé sobre `bg`.
+export const onColor = (bg: string) => (contrast(bg, '#FFFFFF') >= contrast(bg, INK) ? '#FFFFFF' : INK);
+
+// Mueve la luminosidad de `hex` (claro si `lighten`, oscuro si no) hasta alcanzar `min` de contraste contra `against`.
+// Si ya cumple, lo devuelve sin tocar. Mantiene tono y saturación.
+export function ensureContrast(hex: string, against: string, min: number, lighten: boolean): string {
+  const hsl = hexToHsl(hex);
+  let out = hex;
+  for (let l = hsl.l; contrast(out, against) < min && l > 0 && l < 100; ) {
+    l += lighten ? 1 : -1;
+    out = hslToHex({ ...hsl, l });
+  }
+  return out;
+}
+
 export function hexToHsl(hex: string): HSL {
   const r = parseInt(hex.slice(1, 3), 16) / 255;
   const g = parseInt(hex.slice(3, 5), 16) / 255;

@@ -6,11 +6,12 @@ import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';
-import { Fab } from '@/components/Fab';
+import { Fab, FAB_SPACE } from '@/components/Fab';
 import { FilterSheet } from '@/components/FilterSheet';
 import { TransactionRow } from '@/components/TransactionRow';
 import { dayLabel, formatCOP, monthLabel } from '@/format';
-import { space, radius, useTheme } from '@/theme';
+import { useTabBarSpace } from '@/tabBarSpace';
+import { space, radius, typography, useTheme } from '@/theme';
 import {
   getFilterSummary,
   getTransactions,
@@ -39,6 +40,7 @@ function groupByDay(items: TxItem[]): Section[] {
 
 export default function Movimientos() {
   const c = useTheme();
+  const tabSpace = useTabBarSpace();
   const [filter, setFilter] = useState<TxFilter>(NO_FILTER);
   const [limit, setLimit] = useState(PAGE);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -126,7 +128,7 @@ export default function Movimientos() {
         keyboardShouldPersistTaps="handled"
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: tabSpace + FAB_SPACE }]}
         ListHeaderComponent={
           summary ? (
             <View style={styles.summary}>
@@ -173,7 +175,7 @@ export default function Movimientos() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  title: { fontSize: 28, fontWeight: '700', paddingHorizontal: space.md, paddingTop: space.md },
+  title: { ...typography.title, paddingHorizontal: space.md, paddingTop: space.md },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -190,6 +192,6 @@ const styles = StyleSheet.create({
   monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md, paddingTop: space.sm },
   month: { fontSize: 16, fontWeight: '700', minWidth: 150, textAlign: 'center' },
   summary: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.md },
-  list: { paddingHorizontal: space.md, paddingBottom: 96 }, // espacio para que el botón + no tape el último movimiento
+  list: { paddingHorizontal: space.md }, // el paddingBottom (barra flotante + botón +) se calcula en el componente
   day: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', paddingTop: space.md, paddingBottom: space.sm },
 });

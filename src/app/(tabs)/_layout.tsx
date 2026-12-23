@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { useTheme } from '@/theme';
 
 // `on` = ícono relleno (pestaña activa), `off` = ícono de contorno.
@@ -16,21 +17,16 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: c.primary,
-        tabBarInactiveTintColor: c.textMuted,
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-      }}>
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.background } }}>
       {TABS.map((t) => (
         <Tabs.Screen
           key={t.name}
           name={t.name}
           options={{
             title: t.title,
-            tabBarIcon: ({ focused }) => (
-              <Ionicons name={focused ? t.on : t.off} size={24} color={focused ? c.primary : c.textMuted} />
+            tabBarIcon: ({ focused, size }) => (
+              <Ionicons name={focused ? t.on : t.off} size={size} color={focused ? c.primary : c.textMuted} />
             ),
           }}
         />

@@ -22,7 +22,7 @@ export function Button({ label, onPress, variant = 'primary', disabled = false }
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       style={[styles.button, disabled && styles.disabled, filled ? { backgroundColor: accent } : { borderWidth: 1, borderColor: accent }]}>
-      <Text style={[styles.text, { color: filled ? '#FFFFFF' : accent }]}>{label}</Text>
+      <Text style={[styles.text, { color: filled ? c.onPrimary : accent }]}>{label}</Text>
     </Pressable>
   );
 }

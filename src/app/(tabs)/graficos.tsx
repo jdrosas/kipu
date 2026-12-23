@@ -16,7 +16,8 @@ import {
   toSlices,
   type Period,
 } from '@/stats';
-import { radius, space, useTheme } from '@/theme';
+import { useTabBarSpace } from '@/tabBarSpace';
+import { radius, space, typography, useTheme } from '@/theme';
 import { useFocusQuery } from '@/useFocusQuery';
 
 type View_ = 'general' | 'gastos' | 'ingresos';
@@ -177,6 +178,7 @@ function ByCategory({ kind, period, onPeriod }: { kind: 'expense' | 'income'; pe
 
 export default function Graficos() {
   const c = useTheme();
+  const tabSpace = useTabBarSpace();
   const [view, setView] = useState<View_>('general');
   const [period, setPeriod] = useState<Period>({ kind: 'month', offset: 0 });
 
@@ -188,7 +190,7 @@ export default function Graficos() {
           <Chip key={v.value} label={v.label} selected={view === v.value} onPress={() => setView(v.value)} />
         ))}
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.md }]}>
         {view === 'general' ? (
           <General />
         ) : (
@@ -201,9 +203,9 @@ export default function Graficos() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  title: { fontSize: 28, fontWeight: '700', paddingHorizontal: space.md, paddingTop: space.md },
+  title: { ...typography.title, paddingHorizontal: space.md, paddingTop: space.md },
   tabs: { paddingHorizontal: space.md, paddingTop: space.sm },
-  content: { padding: space.md, gap: space.md, paddingBottom: space.xl },
+  content: { padding: space.md, gap: space.md },
   row: { flexDirection: 'row', gap: space.sm },
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.md },
   cardTitle: { fontSize: 14, fontWeight: '700' },

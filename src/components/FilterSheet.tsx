@@ -9,6 +9,7 @@ import { Chip } from '@/components/Chip';
 import { useCategories } from '@/categories';
 import type { IconName } from '@/icons';
 import { useTags } from '@/tags';
+import { useTabBarSpace } from '@/tabBarSpace';
 import { space, useTheme } from '@/theme';
 import { NO_FILTER, type TxFilter, type TxKind } from '@/transactions';
 
@@ -35,6 +36,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 // nada cambia en la lista hasta pulsar «Ver resultados».
 export function FilterSheet({ initial, onApply, onClose }: Props) {
   const c = useTheme();
+  const tabSpace = useTabBarSpace();
   const [draft, setDraft] = useState(initial);
   const accounts = useAccounts();
   const categories = useCategories();
@@ -119,7 +121,8 @@ export function FilterSheet({ initial, onApply, onClose }: Props) {
         )}
       </ScrollView>
 
-      <View style={[styles.footer, { borderTopColor: c.border }]}>
+      {/* La barra flotante de las pestañas queda por encima de esta capa: el pie se sube para no quedar tapado. */}
+      <View style={[styles.footer, { borderTopColor: c.border, paddingBottom: space.md + tabSpace }]}>
         <View style={styles.half}>
           {/* «Limpiar» solo quita los criterios de este panel; el texto y el mes se manejan en la pantalla */}
           <Button

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Account } from '@/accounts';
 import { Chip } from '@/components/Chip';
 import type { IconName } from '@/icons';
+import { useTabBarSpace } from '@/tabBarSpace';
 import { space, useTheme } from '@/theme';
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
 // Capa a pantalla completa (mismo patrón que FilterSheet) para elegir qué cuenta ve Inicio. Elegir cierra.
 export function AccountSelector({ accounts, selectedId, onSelect, onClose }: Props) {
   const c = useTheme();
+  const tabSpace = useTabBarSpace();
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -35,7 +37,7 @@ export function AccountSelector({ accounts, selectedId, onSelect, onClose }: Pro
           <Ionicons name="close" size={26} color={c.text} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.chips}>
+      <ScrollView contentContainerStyle={[styles.chips, { paddingBottom: tabSpace + space.md }]}>
         <Chip label="Total" icon="albums-outline" selected={selectedId === null} onPress={() => onSelect(null)} />
         {accounts.map((a) => (
           <Chip

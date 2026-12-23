@@ -8,13 +8,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccounts } from '@/accounts';
 import { AccountRow } from '@/components/AccountRow';
 import { AccountSelector } from '@/components/AccountSelector';
-import { Fab } from '@/components/Fab';
+import { Fab, FAB_SPACE } from '@/components/Fab';
 import { HomeBreakdown } from '@/components/HomeBreakdown';
 import { Pending } from '@/components/Pending';
 import { TransactionRow } from '@/components/TransactionRow';
 import { formatCOP } from '@/format';
 import { getDueSchedules } from '@/schedules';
 import { getSetting, setSetting } from '@/settings';
+import { useTabBarSpace } from '@/tabBarSpace';
 import { radius, space, useTheme } from '@/theme';
 import { getRecentTransactions } from '@/transactions';
 import { useFocusQuery } from '@/useFocusQuery';
@@ -37,6 +38,7 @@ const HOME_ACCOUNT = 'home_account'; // id de la cuenta que ve Inicio; vacío = 
 
 export default function Inicio() {
   const c = useTheme();
+  const tabSpace = useTabBarSpace();
   const db = useSQLiteContext();
   const accounts = useAccounts();
   const recent = useFocusQuery(getRecentTransactions);
@@ -67,7 +69,7 @@ export default function Inicio() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabSpace + FAB_SPACE }]}>
         <View style={styles.header}>
           <Pressable
             onPress={() => setPicking(true)}
@@ -125,7 +127,7 @@ export default function Inicio() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: space.md, paddingBottom: 96, gap: space.sm }, // espacio para que el botón + no tape nada
+  content: { padding: space.md, gap: space.sm }, // el paddingBottom (barra flotante + botón +) se calcula en el componente
   header: { gap: space.xs, paddingVertical: space.sm },
   selector: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
   accountName: { fontSize: 16, fontWeight: '600' },

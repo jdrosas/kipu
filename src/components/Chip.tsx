@@ -16,17 +16,17 @@ type Props = {
 export function Chip({ label, selected, onPress, icon, color }: Props) {
   const c = useTheme();
   const tint = color ?? c.primary;
+  // Sin `color` (el del tema) el texto queda en c.text: el primary claro no siempre llega a 4.5:1 para texto.
+  // Con `color` (cuenta/categoría/etiqueta elegidas por el usuario) se mantiene el tono propio.
+  const softBg = color ? color + '22' : c.primarySoft;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={[
-        styles.chip,
-        { borderColor: selected ? tint : c.border, backgroundColor: selected ? tint + '22' : c.surface },
-      ]}>
+      style={[styles.chip, { borderColor: selected ? tint : c.border, backgroundColor: selected ? softBg : c.surface }]}>
       {icon && <Ionicons name={icon} size={16} color={selected ? tint : c.textMuted} />}
-      <Text style={{ color: selected ? tint : c.text, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: selected && color ? tint : c.text, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }

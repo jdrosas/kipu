@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { onColor } from '@/color';
 import { formatCOP, formatDate, todayISO } from '@/format';
 import { syncNotifications } from '@/reminders';
 import { advanceSchedule, type DueSchedule } from '@/schedules';
@@ -38,7 +39,8 @@ export function Pending({ items, onChanged }: Props) {
       {items.map((s) => {
         const isReminder = s.amount === null;
         const color = isReminder ? c.primary : s.kind === 'expense' ? c.expense : c.income;
-        const when = s.next_date === todayISO() ? 'Vence hoy' : `Venció el ${formatDate(s.next_date)}`;
+        const on = onColor(color); // texto de los botones rellenos: blanco o casi negro según contraste
+        const when =s.next_date === todayISO() ? 'Vence hoy' : `Venció el ${formatDate(s.next_date)}`;
         return (
           <View key={s.id} style={[styles.card, { backgroundColor: c.surface, borderColor: color }]}>
             <View style={styles.top}>
@@ -55,7 +57,7 @@ export function Pending({ items, onChanged }: Props) {
             <View style={styles.actions}>
               {isReminder ? (
                 <Pressable onPress={() => advance(s.id)} accessibilityRole="button" style={[styles.btn, { backgroundColor: color }]}>
-                  <Text style={styles.btnText}>Listo</Text>
+                  <Text style={[styles.btnText, { color: on }]}>Listo</Text>
                 </Pressable>
               ) : (
                 <>
@@ -63,7 +65,7 @@ export function Pending({ items, onChanged }: Props) {
                     onPress={() => router.push({ pathname: '/movimiento', params: { schedule: s.id } })}
                     accessibilityRole="button"
                     style={[styles.btn, { backgroundColor: color }]}>
-                    <Text style={styles.btnText}>Registrar</Text>
+                    <Text style={[styles.btnText, { color: on }]}>Registrar</Text>
                   </Pressable>
                   <Pressable onPress={() => skip(s)} accessibilityRole="button" style={[styles.btn, { borderWidth: 1, borderColor: c.border }]}>
                     <Text style={[styles.btnText, { color: c.textMuted }]}>Omitir</Text>
@@ -86,5 +88,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: space.sm },
   btn: { flex: 1, paddingVertical: 10, borderRadius: radius.md, alignItems: 'center' },
-  btnText: { color: '#FFFFFF', fontWeight: '700' },
+  btnText: { fontWeight: '700' },
 });
