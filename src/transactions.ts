@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { monthRange } from '@/format';
+
 export type TxKind = 'expense' | 'income' | 'transfer';
 
 export type TxTag = { name: string; color: string };
@@ -92,3 +94,20 @@ export async function saveTransaction(db: SQLiteDatabase, input: TxForm, id?: nu
 // Las etiquetas del movimiento se borran solas (ON DELETE CASCADE).
 export const deleteTransaction = (db: SQLiteDatabase, id: number) =>
   db.runAsync('DELETE FROM transactions WHERE id = ?', id);
+
+// Ingresos y gastos de un mes (offset 0 = el actual). Las transferencias NO cuentan: solo mueven dinero entre tus cuentas.
+// El rango sobre `date` usa el índice idx_tx_date.
+const MONTH_SQL = `
+  SELECT
+    COALESCE(SUM(CASE WHEN kind = 'income' THEN amount END), 0) AS income,
+    COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount END), 0) AS expense
+  FROM transactions
+  WHERE date >= ? AND date < ?`;
+
+export async function getMonthSummary(db: SQLiteDatabase, offset = 0) {
+  const { start, end } = monthRange(offset);
+  const row = await db.getFirstAsync<{ income: number; expense: number }>(MONTH_SQL, start, end);
+  return { income: row?.income ?? 0, expense: row?.expense ?? 0 };
+}
+
+export const getRecentTransactions = (db: SQLiteDatabase) => getTransactions(db, 5);

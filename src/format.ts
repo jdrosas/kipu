@@ -41,3 +41,25 @@ export function dayLabel(iso: string) {
   if (iso === yesterdayISO()) return 'Ayer';
   return formatDate(iso);
 }
+
+// Mes desplazado `offset` meses del actual (0 = este mes, -1 = el anterior, 1 = el siguiente).
+// Date se encarga de pasar de un año a otro por nosotros.
+const monthStart = (offset: number) => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() + offset, 1);
+};
+
+// Rango para consultar: [start, end) con end = primer día del mes siguiente.
+export const monthRange = (offset = 0) => ({
+  start: toISODate(monthStart(offset)),
+  end: toISODate(monthStart(offset + 1)),
+});
+
+const monthFmt = new Intl.DateTimeFormat('es-CO', { month: 'long' });
+
+// "Diciembre 2026"
+export function monthLabel(offset = 0) {
+  const d = monthStart(offset);
+  const month = monthFmt.format(d);
+  return `${month[0].toUpperCase()}${month.slice(1)} ${d.getFullYear()}`;
+}
