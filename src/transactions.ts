@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { monthRange } from '@/format';
+import { advanceSchedule } from '@/schedules';
 
 export type TxKind = 'expense' | 'income' | 'transfer';
 
@@ -133,7 +134,8 @@ export async function getTransactionForm(db: SQLiteDatabase, id: number): Promis
 }
 
 // Guarda el movimiento y sus etiquetas en UNA transacción: o se guarda todo o no se guarda nada.
-export async function saveTransaction(db: SQLiteDatabase, input: TxForm, id?: number) {
+// Si viene de un pago habitual (`scheduleId`), el pago avanza a su siguiente fecha en esa misma transacción.
+export async function saveTransaction(db: SQLiteDatabase, input: TxForm, id?: number, scheduleId?: number) {
   const isTransfer = input.kind === 'transfer';
   const toAccount = isTransfer ? input.to_account_id : null; // solo las transferencias tienen destino
   const category = isTransfer ? null : input.category_id; // y no tienen categoría
@@ -156,6 +158,7 @@ export async function saveTransaction(db: SQLiteDatabase, input: TxForm, id?: nu
     for (const tagId of new Set(input.tag_ids)) {
       await db.runAsync('INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)', txId!, tagId);
     }
+    if (scheduleId) await advanceSchedule(db, scheduleId);
   });
 }
 

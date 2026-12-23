@@ -8,9 +8,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccounts } from '@/accounts';
 import { AccountRow } from '@/components/AccountRow';
 import { Fab } from '@/components/Fab';
+import { Pending } from '@/components/Pending';
 import { TransactionRow } from '@/components/TransactionRow';
 import { formatCOP, monthLabel } from '@/format';
 import type { IconName } from '@/icons';
+import { getDueSchedules } from '@/schedules';
 import { radius, space, useTheme } from '@/theme';
 import { getMonthSummary, getRecentTransactions } from '@/transactions';
 import { useFocusQuery } from '@/useFocusQuery';
@@ -49,6 +51,10 @@ export default function Inicio() {
   const summaryQuery = useCallback((db: SQLiteDatabase) => getMonthSummary(db, monthOffset), [monthOffset]);
   const summary = useFocusQuery(summaryQuery);
   const recent = useFocusQuery(getRecentTransactions);
+  // Cambiar `reload` hace que la consulta sea otra función y se vuelva a ejecutar (tras «Omitir» o «Listo»).
+  const [reload, setReload] = useState(0);
+  const dueQuery = useCallback((db: SQLiteDatabase) => (reload >= 0 ? getDueSchedules(db) : Promise.resolve([])), [reload]);
+  const due = useFocusQuery(dueQuery);
 
   const active = accounts?.filter((a) => a.archived === 0) ?? [];
   const total = active.reduce((sum, a) => sum + a.balance, 0);
@@ -66,6 +72,13 @@ export default function Inicio() {
           </Text>
           <Text style={styles.totalLabel}>{active.length === 1 ? '1 cuenta' : `${active.length} cuentas`}</Text>
         </View>
+
+        {due && due.length > 0 && (
+          <>
+            <SectionHeader title="Pendientes" action="Administrar" onAction={() => router.push('/habituales')} />
+            <Pending items={due} onChanged={() => setReload((n) => n + 1)} />
+          </>
+        )}
 
         {summary && (
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>

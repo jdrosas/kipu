@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { SCHEMA_VERSION } from '@/db';
 import { formatDate, todayISO } from '@/format';
 import type { IconName } from '@/icons';
+import { syncNotifications } from '@/reminders';
 import { radius, space, useTheme } from '@/theme';
 
 const MAX_BYTES = 25 * 1024 * 1024; // un respaldo real pesa unos pocos MB; esto evita leer archivos gigantes por error
@@ -95,6 +96,7 @@ export default function Respaldo() {
       if (!confirmed) return;
 
       await restoreBackup(db, backup);
+      await syncNotifications(db); // los pagos habituales del respaldo traen sus propias fechas: se reprograman los avisos
       Alert.alert('Respaldo importado', `Se cargaron ${plural(accounts, 'cuenta', 'cuentas')} y ${plural(transactions, 'movimiento', 'movimientos')}.`);
     } catch (e) {
       console.error('importBackup', e);

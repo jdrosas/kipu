@@ -10,6 +10,8 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { formatDate, formatNumber, fromISODate, toISODate, todayISO, yesterdayISO } from '@/format';
 import type { IconName } from '@/icons';
+import { syncNotifications } from '@/reminders';
+import { getSchedule } from '@/schedules';
 import { useTags } from '@/tags';
 import { radius, space, useTheme } from '@/theme';
 import { deleteTransaction, getTransactionForm, saveTransaction, type TxKind } from '@/transactions';
@@ -25,8 +27,10 @@ export default function Movimiento() {
   const c = useTheme();
   const db = useSQLiteContext();
   const { ref: scrollRef, bottomSpace, onInputFocus, onInputBlur } = useKeyboardScroll();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, schedule } = useLocalSearchParams<{ id?: string; schedule?: string }>();
   const txId = id ? Number(id) : undefined;
+  // Si se llega desde «Pendientes», el formulario nace prellenado con el pago habitual y, al guardar, ese pago avanza.
+  const scheduleId = !txId && schedule ? Number(schedule) : undefined;
 
   const accountsData = useAccounts();
   const categories = useCategories() ?? [];
@@ -57,6 +61,19 @@ export default function Movimiento() {
       setTagIds(f.tag_ids);
     });
   }, [db, txId]);
+
+  useEffect(() => {
+    if (!scheduleId) return;
+    getSchedule(db, scheduleId).then((s) => {
+      if (!s) return; // se eliminó mientras tanto: queda un formulario en blanco, que sigue siendo válido
+      setKind(s.kind);
+      setDigits(s.amount === null ? '' : String(s.amount));
+      setAccountId(s.account_id);
+      setCategoryId(s.category_id);
+      setDate(s.next_date); // la fecha en que tocaba pagar; se puede cambiar con los botones de fecha
+      setNote(s.title);
+    });
+  }, [db, scheduleId]);
 
   const accounts = accountsData ?? [];
   // Las cuentas archivadas no se ofrecen, salvo que el movimiento que se edita ya las use.
@@ -111,7 +128,9 @@ export default function Movimiento() {
           tag_ids: tagIds,
         },
         txId,
+        scheduleId,
       );
+      if (scheduleId) await syncNotifications(db); // el pago avanzó de fecha: se reprograma su aviso
       router.back();
     } catch {
       Alert.alert('No se pudo guardar', 'Intenta de nuevo.');

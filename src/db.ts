@@ -90,6 +90,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE accounts DROP COLUMN type;
   `,
+
+  // v3: día del mes original de un pago habitual. Si es 31, en un mes de 30 días se cobra el 30,
+  // pero al mes siguiente vuelve a ser 31 (sin esto el pago se quedaría para siempre en el 30).
+  `
+  ALTER TABLE schedules ADD COLUMN anchor_day INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 // Versión actual del esquema: el respaldo la guarda para saber con qué versión de Kipu se creó.
