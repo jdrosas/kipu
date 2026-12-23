@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Account, IconName } from '@/accounts';
+import type { Account } from '@/accounts';
+import type { IconName } from '@/icons';
 import { formatCOP } from '@/format';
 import { radius, space, useTheme } from '@/theme';
 

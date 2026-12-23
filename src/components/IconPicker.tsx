@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { IconName } from '@/accounts';
+import type { IconName } from '@/icons';
 import { space, useTheme } from '@/theme';
 
 const COLUMNS = 6;

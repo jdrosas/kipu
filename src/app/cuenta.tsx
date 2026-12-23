@@ -1,28 +1,23 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Keyboard,
-  Pressable,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ACCOUNT_ICONS, DEFAULT_ACCOUNT_ICON, getAccount, saveAccount, setArchived } from '@/accounts';
+import { getAccount, saveAccount, setArchived } from '@/accounts';
 import { COLOR_PRESETS } from '@/color';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { ColorPicker } from '@/components/ColorPicker';
 import { IconPicker } from '@/components/IconPicker';
 import { formatCOP, formatNumber } from '@/format';
+import { ACCOUNT_ICONS, DEFAULT_ACCOUNT_ICON } from '@/icons';
 import { radius, space, useTheme } from '@/theme';
+import { useKeyboardScroll } from '@/useKeyboardScroll';
 
 export default function Cuenta() {
   const c = useTheme();
   const db = useSQLiteContext();
+  const { ref: scrollRef, bottomSpace, onInputFocus, onInputBlur } = useKeyboardScroll();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const accountId = id ? Number(id) : undefined;
 
@@ -33,25 +28,6 @@ export default function Cuenta() {
   const [debt, setDebt] = useState(false); // true = el saldo inicial es negativo
   const [archived, setArchivedState] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-
-  // En Android el teclado se dibuja ENCIMA de la pantalla. Guardamos su altura como espacio extra
-  // al final del formulario, para poder desplazarnos hasta lo que queda debajo.
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const scrollOnShow = useRef(false); // true mientras el campo del color hex tiene el foco
-  const scrollToEnd = () => scrollRef.current?.scrollToEnd({ animated: true });
-
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', (e) => {
-      setKeyboardHeight(e.endCoordinates.height);
-      if (scrollOnShow.current) setTimeout(scrollToEnd, 50); // espera a que el espacio extra se pinte
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
 
   // Al editar, carga la cuenta existente en el formulario.
   useEffect(() => {
@@ -103,15 +79,10 @@ export default function Cuenta() {
     );
   }
 
-  const chip = (selected: boolean) => [
-    styles.chip,
-    { borderColor: selected ? c.primary : c.border, backgroundColor: selected ? c.primary + '22' : c.surface },
-  ];
-
   return (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: space.md + keyboardHeight }]}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}
       keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: accountId ? 'Editar cuenta' : 'Nueva cuenta' }} />
 
@@ -132,19 +103,8 @@ export default function Cuenta() {
 
       <Text style={[styles.label, { color: c.textMuted }]}>Saldo inicial</Text>
       <View style={styles.chips}>
-        {[
-          { isDebt: false, label: 'A favor' },
-          { isDebt: true, label: 'Deuda' },
-        ].map((o) => (
-          <Pressable
-            key={o.label}
-            onPress={() => setDebt(o.isDebt)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: debt === o.isDebt }}
-            style={chip(debt === o.isDebt)}>
-            <Text style={{ color: debt === o.isDebt ? c.primary : c.text, fontWeight: '600' }}>{o.label}</Text>
-          </Pressable>
-        ))}
+        <Chip label="A favor" selected={!debt} onPress={() => setDebt(false)} />
+        <Chip label="Deuda" selected={debt} onPress={() => setDebt(true)} />
       </View>
       <View style={[styles.field, styles.amountRow, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Text style={{ color: debt ? c.expense : c.textMuted, fontSize: 16 }}>{debt ? '-$' : '$'}</Text>
@@ -164,32 +124,18 @@ export default function Cuenta() {
       </Text>
 
       <Text style={[styles.label, { color: c.textMuted }]}>Color</Text>
-      <ColorPicker
-        value={color}
-        onChange={setColor}
-        onInputFocus={() => {
-          scrollOnShow.current = true;
-          if (Keyboard.isVisible()) setTimeout(scrollToEnd, 50); // el teclado ya estaba abierto
-        }}
-        onInputBlur={() => {
-          scrollOnShow.current = false;
-        }}
-      />
+      <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
 
-      <Pressable onPress={save} accessibilityRole="button" style={[styles.button, { backgroundColor: c.primary }]}>
-        <Text style={styles.buttonText}>Guardar</Text>
-      </Pressable>
-
-      {accountId && (
-        <Pressable
-          onPress={toggleArchive}
-          accessibilityRole="button"
-          style={[styles.button, { borderWidth: 1, borderColor: archived ? c.primary : c.expense }]}>
-          <Text style={[styles.buttonText, { color: archived ? c.primary : c.expense }]}>
-            {archived ? 'Restaurar cuenta' : 'Archivar cuenta'}
-          </Text>
-        </Pressable>
-      )}
+      <View style={styles.actions}>
+        <Button label="Guardar" onPress={save} />
+        {accountId && (
+          <Button
+            label={archived ? 'Restaurar cuenta' : 'Archivar cuenta'}
+            onPress={toggleArchive}
+            variant={archived ? 'outline' : 'danger'}
+          />
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -202,7 +148,5 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   amountInput: { flex: 1, paddingVertical: 12, fontSize: 20, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 10 },
-  button: { borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', marginTop: space.md },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  actions: { gap: space.sm, marginTop: space.md },
 });

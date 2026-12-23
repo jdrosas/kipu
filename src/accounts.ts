@@ -1,20 +1,6 @@
-import type Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
-import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import type { SQLiteDatabase } from 'expo-sqlite';
 
-export type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-// Símbolos que el usuario puede elegir para una cuenta (nombres de Ionicons).
-export const ACCOUNT_ICONS = [
-  'cash-outline', 'wallet-outline', 'card-outline', 'business-outline', 'briefcase-outline', 'storefront-outline',
-  'home-outline', 'car-outline', 'bus-outline', 'bicycle-outline', 'airplane-outline', 'cart-outline',
-  'bag-handle-outline', 'gift-outline', 'restaurant-outline', 'cafe-outline', 'heart-outline', 'medkit-outline',
-  'school-outline', 'game-controller-outline', 'phone-portrait-outline', 'construct-outline', 'flash-outline', 'paw-outline',
-  'people-outline', 'umbrella-outline', 'shield-checkmark-outline', 'trending-up-outline', 'diamond-outline',
-] as const satisfies readonly IconName[];
-
-export const DEFAULT_ACCOUNT_ICON: IconName = 'wallet-outline';
+import { useFocusQuery } from '@/useFocusQuery';
 
 export type Account = {
   id: number;
@@ -63,21 +49,5 @@ export async function saveAccount(db: SQLiteDatabase, input: AccountInput, id?: 
 export const setArchived = (db: SQLiteDatabase, id: number, archived: boolean) =>
   db.runAsync('UPDATE accounts SET archived = ? WHERE id = ?', archived ? 1 : 0, id);
 
-// Devuelve las cuentas y las vuelve a leer cada vez que la pantalla recupera el foco
-// (por ejemplo, al volver del formulario). `null` = todavía cargando.
-export function useAccounts() {
-  const db = useSQLiteContext();
-  const [accounts, setAccounts] = useState<Account[] | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      let alive = true;
-      getAccounts(db).then((a) => alive && setAccounts(a));
-      return () => {
-        alive = false;
-      };
-    }, [db]),
-  );
-
-  return accounts;
-}
+// `null` = todavía cargando.
+export const useAccounts = () => useFocusQuery(getAccounts);

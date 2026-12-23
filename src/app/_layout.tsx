@@ -19,6 +19,10 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="cuentas" options={{ headerShown: true, title: 'Cuentas' }} />
         <Stack.Screen name="cuenta" options={{ headerShown: true, presentation: 'modal' }} />
+        <Stack.Screen name="categorias" options={{ headerShown: true, title: 'Categorías' }} />
+        <Stack.Screen name="categoria" options={{ headerShown: true, presentation: 'modal' }} />
+        <Stack.Screen name="etiquetas" options={{ headerShown: true, title: 'Etiquetas' }} />
+        <Stack.Screen name="etiqueta" options={{ headerShown: true, presentation: 'modal' }} />
       </Stack>
     </SQLiteProvider>
   );
