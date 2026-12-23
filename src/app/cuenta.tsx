@@ -1,18 +1,20 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { getAccount, saveAccount, setArchived } from '@/accounts';
 import { COLOR_PRESETS } from '@/color';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { ColorPicker } from '@/components/ColorPicker';
+import { Field, FormGroup } from '@/components/Field';
 import { IconPicker } from '@/components/IconPicker';
+import { ListScreen } from '@/components/ListScreen';
 import { showAlert } from '@/dialogs';
 import { formatCOP, formatNumber } from '@/format';
 import { ACCOUNT_ICONS, DEFAULT_ACCOUNT_ICON } from '@/icons';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { useKeyboardScroll } from '@/useKeyboardScroll';
 
 export default function Cuenta() {
@@ -80,74 +82,66 @@ export default function Cuenta() {
     );
   }
 
+  const debtColor = debt ? c.expense : c.text;
+
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}
-      keyboardShouldPersistTaps="handled">
+    <ListScreen scrollRef={scrollRef} bottomSpace={bottomSpace} actionLabel="Guardar" onAction={save}>
       <Stack.Screen options={{ title: accountId ? 'Editar cuenta' : 'Nueva cuenta' }} />
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Nombre</Text>
-      <TextInput
+      <Field
+        index={0}
+        label="Nombre"
         value={name}
         onChangeText={setName}
         placeholder="Ej: Bancolombia, Efectivo…"
-        placeholderTextColor={c.textMuted}
         maxLength={40}
         accessibilityLabel="Nombre de la cuenta"
-        style={[styles.field, styles.input, { backgroundColor: c.surface, borderColor: c.border, color: c.text }]}
+        error={submitted ? nameError : null}
       />
-      {submitted && nameError && <Text style={{ color: c.expense }}>{nameError}</Text>}
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Símbolo</Text>
-      <IconPicker icons={ACCOUNT_ICONS} value={icon} color={color} onChange={setIcon} />
+      <FormGroup index={1} label="Símbolo">
+        <IconPicker icons={ACCOUNT_ICONS} value={icon} color={color} onChange={setIcon} />
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Saldo inicial</Text>
-      <View style={styles.chips}>
-        <Chip label="A favor" selected={!debt} onPress={() => setDebt(false)} />
-        <Chip label="Deuda" selected={debt} onPress={() => setDebt(true)} />
-      </View>
-      <View style={[styles.field, styles.amountRow, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <Text style={{ color: debt ? c.expense : c.textMuted, fontSize: 16 }}>{debt ? '-$' : '$'}</Text>
-        <TextInput
-          value={digits === '' ? '' : formatNumber(amount)}
-          onChangeText={onAmountChange}
-          placeholder="0"
-          placeholderTextColor={c.textMuted}
-          keyboardType="numeric"
-          accessibilityLabel={debt ? 'Deuda inicial en pesos' : 'Saldo inicial en pesos'}
-          style={[styles.amountInput, { color: debt ? c.expense : c.text }]}
-        />
-      </View>
-      <Text style={{ color: c.textMuted, fontSize: 13 }}>
-        Lo que tiene hoy la cuenta, antes de registrar movimientos en Kipu.
-        {debt && amount > 0 ? ` Quedará como ${formatCOP(-amount)}.` : ''}
-      </Text>
-
-      <Text style={[styles.label, { color: c.textMuted }]}>Color</Text>
-      <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
-
-      <View style={styles.actions}>
-        <Button label="Guardar" onPress={save} />
-        {accountId && (
-          <Button
-            label={archived ? 'Restaurar cuenta' : 'Archivar cuenta'}
-            onPress={toggleArchive}
-            variant={archived ? 'outline' : 'danger'}
+      <FormGroup index={2} label="Saldo inicial">
+        <View style={styles.balance}>
+          <View style={styles.chips}>
+            <Chip fit label="A favor" selected={!debt} onPress={() => setDebt(false)} />
+            <Chip fit label="Deuda" selected={debt} onPress={() => setDebt(true)} />
+          </View>
+          <Field
+            amount
+            color={debtColor}
+            left={<Text style={[typography.heading, { color: debt ? c.expense : c.textMuted }]}>{debt ? '-$' : '$'}</Text>}
+            value={digits === '' ? '' : formatNumber(amount)}
+            onChangeText={onAmountChange}
+            placeholder="0"
+            keyboardType="numeric"
+            accessibilityLabel={debt ? 'Deuda inicial en pesos' : 'Saldo inicial en pesos'}
           />
-        )}
-      </View>
-    </ScrollView>
+          <Text style={[typography.caption, { color: c.textMuted }]}>
+            Lo que tiene hoy la cuenta, antes de registrar movimientos en Kipu.
+            {debt && amount > 0 ? ` Quedará como ${formatCOP(-amount)}.` : ''}
+          </Text>
+        </View>
+      </FormGroup>
+
+      <FormGroup index={3} label="Color">
+        <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
+      </FormGroup>
+
+      {accountId && (
+        <Button
+          label={archived ? 'Restaurar cuenta' : 'Archivar cuenta'}
+          onPress={toggleArchive}
+          variant={archived ? 'outline' : 'danger'}
+        />
+      )}
+    </ListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.md, gap: space.sm },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  field: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md },
-  input: { paddingVertical: 12, fontSize: 16 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  amountInput: { flex: 1, paddingVertical: 12, fontSize: 20, fontWeight: '700' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  actions: { gap: space.sm, marginTop: space.md },
+  balance: { gap: space.sm },
+  chips: { flexDirection: 'row', gap: space.sm },
 });

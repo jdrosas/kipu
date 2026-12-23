@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { PressableScale } from '@/components/PressableScale';
+import { withAlpha } from '@/color';
 import type { IconName } from '@/icons';
 import { space, useTheme } from '@/theme';
 
@@ -15,8 +17,6 @@ type Props = {
   fit?: boolean; // reparte el ancho con sus hermanos (flex:1), texto de una línea que se encoge en vez de cortarse
 };
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 // Botón en forma de píldora para elegir una opción (A favor / Deuda, Gastos / Ingresos, una cuenta…).
 // Al (des)seleccionarse, fondo, borde y texto cambian con una transición corta (reanimated respeta «reducir movimiento»).
 export function Chip({ label, selected, onPress, icon, color, fit }: Props) {
@@ -24,7 +24,7 @@ export function Chip({ label, selected, onPress, icon, color, fit }: Props) {
   const tint = color ?? c.primary;
   // Sin `color` (el del tema) el texto queda en c.text: el primary claro no siempre llega a 4.5:1 para texto.
   // Con `color` (cuenta/categoría/etiqueta elegidas por el usuario) se mantiene el tono propio.
-  const softBg = color ? color + '22' : c.primarySoft;
+  const softBg = color ? withAlpha(color, 0.134) : c.primarySoft;
   const on = useSharedValue(selected ? 1 : 0);
   useEffect(() => {
     on.set(withTiming(selected ? 1 : 0, { duration: 160 }));
@@ -35,7 +35,7 @@ export function Chip({ label, selected, onPress, icon, color, fit }: Props) {
   }));
   const text = useAnimatedStyle(() => ({ color: interpolateColor(on.get(), [0, 1], [c.text, color ? tint : c.text]) }));
   return (
-    <AnimatedPressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.chip, fit && styles.fit, box]}>
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.chip, fit && styles.fit, box]}>
       {/* ponytail: el ícono cambia de color sin transición (es un glifo; no vale un componente animado aparte). */}
       {icon && <Ionicons name={icon} size={16} color={selected ? tint : c.textMuted} />}
       <Animated.Text
@@ -45,7 +45,7 @@ export function Chip({ label, selected, onPress, icon, color, fit }: Props) {
         minimumFontScale={fit ? 0.7 : undefined}>
         {label}
       </Animated.Text>
-    </AnimatedPressable>
+    </PressableScale>
   );
 }
 
@@ -57,10 +57,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: space.md,
-    paddingVertical: 10,
+    minHeight: 44, // área táctil mínima
   },
   label: { fontWeight: '600' },
   // Fila de varios chips que debe caber siempre (hasta ~320 dp): sin relleno lateral, mismo ancho y alto táctil de 44.
-  fit: { flex: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: space.xs, paddingVertical: 0 },
+  fit: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xs },
   fitLabel: { fontSize: 13, textAlign: 'center' },
 });

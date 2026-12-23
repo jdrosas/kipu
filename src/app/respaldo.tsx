@@ -7,29 +7,36 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackupError, createBackup, parseBackup, restoreBackup } from '@/backup';
+import { withAlpha } from '@/color';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { SCHEMA_VERSION } from '@/db';
 import { showAlert } from '@/dialogs';
 import { formatDate, todayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { withoutLock } from '@/lock';
 import { syncNotifications } from '@/reminders';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 
 const MAX_BYTES = 25 * 1024 * 1024; // un respaldo real pesa unos pocos MB; esto evita leer archivos gigantes por error
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function Card({ icon, title, children }: { icon: IconName; title: string; children: React.ReactNode }) {
+// Tarjeta de una acción: círculo con el ícono (del color de la acción) + título, y debajo su texto y su botón.
+function Action({ icon, title, color, children }: { icon: IconName; title: string; color: string; children: React.ReactNode }) {
   const c = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+    <Card elevated style={styles.card}>
       <View style={styles.cardHeader}>
-        <Ionicons name={icon} size={22} color={c.primary} />
-        <Text style={[styles.cardTitle, { color: c.text }]}>{title}</Text>
+        <View style={[styles.circle, { backgroundColor: withAlpha(color, 0.134) }]}>
+          <Ionicons name={icon} size={22} color={color} />
+        </View>
+        <Text style={[typography.heading, styles.cardTitle, { color: c.text }]} numberOfLines={2}>
+          {title}
+        </Text>
       </View>
       {children}
-    </View>
+    </Card>
   );
 }
 
@@ -116,33 +123,34 @@ export default function Respaldo() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={{ color: c.textMuted }}>
+      <Text style={[typography.body, { color: c.textMuted }]}>
         Tus datos viven solo en este teléfono. Si lo pierdes o desinstalas Kipu, se pierden. Haz un respaldo de vez en
         cuando y guárdalo fuera del teléfono.
       </Text>
 
-      <Card icon="cloud-upload-outline" title="Exportar respaldo">
-        <Text style={{ color: c.textMuted }}>
+      <Action icon="cloud-upload-outline" title="Exportar respaldo" color={c.primary}>
+        <Text style={[typography.body, { color: c.textMuted }]}>
           Crea un archivo con tus cuentas, categorías, etiquetas y movimientos. Guárdalo en Drive, envíalo a tu correo o
           cópialo a tu computador. Contiene tu información financiera: compártelo solo con lugares de confianza.
         </Text>
         <Button label={busy ? 'Trabajando…' : 'Exportar respaldo'} onPress={exportBackup} disabled={busy} />
-      </Card>
+      </Action>
 
-      <Card icon="cloud-download-outline" title="Importar respaldo">
-        <Text style={{ color: c.textMuted }}>
+      <Action icon="cloud-download-outline" title="Importar respaldo" color={c.expense}>
+        <Text style={[typography.body, { color: c.textMuted }]}>
           Reemplaza todos los datos de Kipu por los de un respaldo. Sirve si cambias de teléfono o reinstalas la app.
           Antes de continuar verás qué contiene el archivo y se te pedirá confirmación.
         </Text>
         <Button label={busy ? 'Trabajando…' : 'Importar respaldo'} onPress={importBackup} variant="danger" disabled={busy} />
-      </Card>
+      </Action>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: space.md, gap: space.md },
-  card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.md },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  cardTitle: { fontSize: 18, fontWeight: '700' },
+  card: { gap: space.md },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { flex: 1 },
 });

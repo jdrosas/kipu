@@ -17,6 +17,7 @@ import Animated, {
 import { Chip } from '@/components/Chip';
 import type { BreakdownSummary } from '@/components/CollapsedBar';
 import { Donut } from '@/components/Donut';
+import { PressableScale } from '@/components/PressableScale';
 import {
   addDaysISO,
   formatCOP,
@@ -266,16 +267,16 @@ export function HomeBreakdown({ accountId, collapse, onSummary, onDonutLayout }:
               );
             }
             return (
-              <Pressable
+              <PressableScale
                 key={s.key}
                 onPress={() => openMovements(s)}
                 accessibilityRole="button"
                 accessibilityLabel={`Ver movimientos de ${s.name}`}
                 accessibilityHint={detail}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                style={styles.row}>
                 {cells}
                 <Ionicons name="chevron-forward" size={16} color={c.textMuted} style={styles.chevron} />
-              </Pressable>
+              </PressableScale>
             );
           })}
         </Animated.View>
@@ -301,6 +302,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1 },
-  pressed: { opacity: 0.6 },
   chevron: { width: 16, marginLeft: -space.xs }, // «Otras» lleva un hueco igual para que las columnas queden alineadas
 });

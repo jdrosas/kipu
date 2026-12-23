@@ -42,6 +42,9 @@ function ThemeGate({ children }: { children: ReactNode }) {
   );
 }
 
+// Formularios: se abren desde abajo con la misma animación nativa en todos (en Android «modal» solo no la fija).
+const MODAL = { headerShown: true, presentation: 'modal', animation: 'slide_from_bottom' } as const;
+
 export default function RootLayout() {
   const c = useTheme();
   return (
@@ -54,18 +57,19 @@ export default function RootLayout() {
             headerShown: false,
             headerStyle: { backgroundColor: c.surface },
             headerTintColor: c.text,
+            headerTitleStyle: { fontWeight: '700' },
             contentStyle: { backgroundColor: c.background },
           }}>
-          <Stack.Screen name="movimiento" options={{ headerShown: true, presentation: 'modal' }} />
+          <Stack.Screen name="movimiento" options={MODAL} />
           <Stack.Screen name="respaldo" options={{ headerShown: true, title: 'Respaldo' }} />
           <Stack.Screen name="habituales" options={{ headerShown: true, title: 'Pagos habituales' }} />
-          <Stack.Screen name="habitual" options={{ headerShown: true, presentation: 'modal' }} />
+          <Stack.Screen name="habitual" options={MODAL} />
           <Stack.Screen name="cuentas" options={{ headerShown: true, title: 'Cuentas' }} />
-          <Stack.Screen name="cuenta" options={{ headerShown: true, presentation: 'modal' }} />
+          <Stack.Screen name="cuenta" options={MODAL} />
           <Stack.Screen name="categorias" options={{ headerShown: true, title: 'Categorías' }} />
-          <Stack.Screen name="categoria" options={{ headerShown: true, presentation: 'modal' }} />
+          <Stack.Screen name="categoria" options={MODAL} />
           <Stack.Screen name="etiquetas" options={{ headerShown: true, title: 'Etiquetas' }} />
-          <Stack.Screen name="etiqueta" options={{ headerShown: true, presentation: 'modal' }} />
+          <Stack.Screen name="etiqueta" options={MODAL} />
         </Stack>
         <DialogHost />
       </ThemeGate>

@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { withAlpha } from '@/color';
+import { Card } from '@/components/Card';
 import { formatCOP } from '@/format';
 import type { IconName } from '@/icons';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import type { TxItem } from '@/transactions';
 
 export function TransactionRow({ item: t, onPress }: { item: TxItem; onPress: () => void }) {
@@ -21,12 +23,11 @@ export function TransactionRow({ item: t, onPress }: { item: TxItem; onPress: ()
   const amount = `${sign}${formatCOP(t.amount)}`;
 
   return (
-    <Pressable
+    <Card
       onPress={onPress}
-      accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}, ${amount}${t.note ? `, ${t.note}` : ''}`}
-      style={[styles.row, { backgroundColor: c.surface, borderColor: c.border }]}>
-      <View style={[styles.badge, { backgroundColor: tint + '22' }]}>
+      style={styles.row}>
+      <View style={[styles.badge, { backgroundColor: withAlpha(tint, 0.134) }]}>
         <Ionicons name={icon} size={22} color={tint} />
       </View>
 
@@ -34,39 +35,37 @@ export function TransactionRow({ item: t, onPress }: { item: TxItem; onPress: ()
         <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={{ color: c.textMuted, fontSize: 13 }} numberOfLines={1}>
+        <Text style={[typography.caption, { color: c.textMuted }]} numberOfLines={1}>
           {subtitle}
           {t.note ? ` · ${t.note}` : ''}
         </Text>
         {t.tags.length > 0 && (
           <View style={styles.tags}>
             {t.tags.map((g) => (
-              <View key={g.name} style={[styles.tag, { backgroundColor: g.color + '22' }]}>
-                <Text style={{ color: g.color, fontSize: 11, fontWeight: '700' }}>{g.name}</Text>
+              <View key={g.name} style={[styles.tag, { backgroundColor: withAlpha(g.color, 0.134) }]}>
+                <Text style={{ color: g.color, fontSize: 11, fontWeight: '700' }} numberOfLines={1}>
+                  {g.name}
+                </Text>
               </View>
             ))}
           </View>
         )}
       </View>
 
-      <Text style={[styles.amount, { color: amountColor }]}>{amount}</Text>
-    </Pressable>
+      <Text style={[styles.amount, { color: amountColor }]} numberOfLines={1}>
+        {amount}
+      </Text>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm + 4 },
   badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '600' },
+  title: { ...typography.body, fontWeight: '600' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: 2 },
-  tag: { borderRadius: 999, paddingHorizontal: space.sm, paddingVertical: 2 },
-  amount: { fontSize: 16, fontWeight: '700' },
+  tag: { borderRadius: 999, paddingHorizontal: space.sm, paddingVertical: 2, maxWidth: '100%' },
+  // Monto pegado a la derecha, sin partirse ni encogerse; cifras tabulares para que las columnas se lean parejas.
+  amount: { ...typography.body, fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 0, textAlign: 'right' },
 });

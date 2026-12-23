@@ -1,15 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { withAlpha } from '@/color';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { EmptyState } from '@/components/EmptyState';
 import { ListScreen } from '@/components/ListScreen';
 import { showAlert } from '@/dialogs';
 import { dayLabel, formatCOP } from '@/format';
 import { frequencyLabel } from '@/recurrence';
 import { sendTestNotification } from '@/reminders';
 import { getSchedules, type Schedule } from '@/schedules';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { useFocusQuery } from '@/useFocusQuery';
 
 function Row({ s }: { s: Schedule }) {
@@ -18,21 +21,20 @@ function Row({ s }: { s: Schedule }) {
   const color = isReminder ? c.primary : s.kind === 'expense' ? c.expense : c.income;
   const next = s.frequency === 'once' && !s.active ? 'Cumplido' : dayLabel(s.next_date);
   return (
-    <Pressable
+    <Card
       onPress={() => router.push({ pathname: '/habitual', params: { id: s.id } })}
-      accessibilityRole="button"
-      style={[styles.row, { backgroundColor: c.surface, borderColor: c.border, opacity: s.active ? 1 : 0.6 }]}>
-      <View style={[styles.icon, { backgroundColor: color + '22' }]}>
-        <Ionicons name={isReminder ? 'notifications-outline' : 'repeat-outline'} size={20} color={color} />
+      style={[styles.row, !s.active && styles.paused]}>
+      <View style={[styles.icon, { backgroundColor: withAlpha(color, 0.134) }]}>
+        <Ionicons name={isReminder ? 'notifications-outline' : 'repeat-outline'} size={22} color={color} />
       </View>
       <View style={styles.text}>
         <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{s.title}</Text>
-        <Text style={{ color: c.textMuted, fontSize: 13 }}>
+        <Text style={[typography.caption, { color: c.textMuted }]} numberOfLines={2}>
           {frequencyLabel(s.frequency)} · {s.active ? `próximo: ${next}` : next === 'Cumplido' ? next : 'en pausa'}
         </Text>
       </View>
-      {s.amount !== null && <Text style={{ color, fontWeight: '700' }}>{formatCOP(s.amount)}</Text>}
-    </Pressable>
+      {s.amount !== null && <Text style={[styles.amount, { color }]} numberOfLines={1}>{formatCOP(s.amount)}</Text>}
+    </Card>
   );
 }
 
@@ -58,23 +60,19 @@ export default function Habituales() {
 
   return (
     <ListScreen actionLabel="Nuevo pago o recordatorio" onAction={() => router.push('/habitual')}>
-      <Text style={{ color: c.textMuted }}>
+      <Text style={[typography.body, { color: c.textMuted }]}>
         Pagos que se repiten (arriendo, suscripciones…) y recordatorios. Kipu te avisa a las 9:00 y los verás como
         «Pendientes» en Inicio para registrarlos con un toque.
       </Text>
 
-      {schedules.length === 0 && (
-        <Text style={{ color: c.textMuted, textAlign: 'center', marginTop: space.lg }}>
-          Aún no tienes ninguno. Crea el primero con el botón de abajo.
-        </Text>
-      )}
+      {schedules.length === 0 && <EmptyState icon="repeat-outline" text="Aún no tienes ninguno. Crea el primero con el botón de abajo." />}
       {active.map((s) => (
         <Row key={s.id} s={s} />
       ))}
 
       {inactive.length > 0 && (
         <>
-          <Text style={[styles.group, { color: c.textMuted }]}>En pausa o cumplidos</Text>
+          <Text style={[typography.caption, styles.group, { color: c.textMuted }]}>En pausa o cumplidos</Text>
           {inactive.map((s) => (
             <Row key={s.id} s={s} />
           ))}
@@ -89,9 +87,11 @@ export default function Habituales() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
-  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm + 4 },
+  paused: { opacity: 0.6 },
+  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '600' },
-  group: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.md },
+  title: { ...typography.body, fontWeight: '600' },
+  amount: { ...typography.body, fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 0 },
+  group: { fontWeight: '700', textTransform: 'uppercase', marginTop: space.md },
 });

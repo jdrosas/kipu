@@ -3,8 +3,9 @@ import { Text } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { AccountRow } from '@/components/AccountRow';
+import { EmptyState } from '@/components/EmptyState';
 import { ListScreen } from '@/components/ListScreen';
-import { space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 
 export default function Cuentas() {
   const c = useTheme();
@@ -15,18 +16,14 @@ export default function Cuentas() {
 
   return (
     <ListScreen actionLabel="Nueva cuenta" onAction={() => router.push('/cuenta')}>
-      {active.length === 0 && (
-        <Text style={{ color: c.textMuted, textAlign: 'center', marginTop: space.lg }}>
-          Aún no tienes cuentas. Crea la primera con el botón de abajo.
-        </Text>
-      )}
+      {active.length === 0 && <EmptyState icon="wallet-outline" text="Aún no tienes cuentas. Crea la primera con el botón de abajo." />}
       {active.map((a) => (
         <AccountRow key={a.id} account={a} onPress={() => open(a.id)} />
       ))}
 
       {archived.length > 0 && (
         <>
-          <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.md }}>
+          <Text style={[typography.caption, { color: c.textMuted, fontWeight: '700', textTransform: 'uppercase', marginTop: space.md }]}>
             Archivadas
           </Text>
           {archived.map((a) => (

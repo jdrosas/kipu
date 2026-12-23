@@ -1,18 +1,17 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { COLOR_PRESETS } from '@/color';
 import { Button } from '@/components/Button';
 import { ColorPicker } from '@/components/ColorPicker';
+import { Field, FormGroup } from '@/components/Field';
+import { ListScreen } from '@/components/ListScreen';
 import { showAlert } from '@/dialogs';
 import { deleteTag, getTag, saveTag, tagNameTaken } from '@/tags';
-import { radius, space, useTheme } from '@/theme';
 import { useKeyboardScroll } from '@/useKeyboardScroll';
 
 export default function Etiqueta() {
-  const c = useTheme();
   const db = useSQLiteContext();
   const { ref: scrollRef, bottomSpace, onInputFocus, onInputBlur } = useKeyboardScroll();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -69,41 +68,28 @@ export default function Etiqueta() {
   }
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}
-      keyboardShouldPersistTaps="handled">
+    <ListScreen scrollRef={scrollRef} bottomSpace={bottomSpace} actionLabel="Guardar" onAction={save}>
       <Stack.Screen options={{ title: tagId ? 'Editar etiqueta' : 'Nueva etiqueta' }} />
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Nombre</Text>
-      <TextInput
+      <Field
+        index={0}
+        label="Nombre"
         value={name}
         onChangeText={(t) => {
           setName(t);
           setError(null);
         }}
         placeholder="Ej: Viaje, Regalos, Trabajo…"
-        placeholderTextColor={c.textMuted}
         maxLength={24}
         accessibilityLabel="Nombre de la etiqueta"
-        style={[styles.input, { backgroundColor: c.surface, borderColor: c.border, color: c.text }]}
+        error={error}
       />
-      {error && <Text style={{ color: c.expense }}>{error}</Text>}
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Color</Text>
-      <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
+      <FormGroup index={1} label="Color">
+        <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
+      </FormGroup>
 
-      <View style={styles.actions}>
-        <Button label="Guardar" onPress={save} />
-        {tagId && <Button label="Eliminar etiqueta" onPress={remove} variant="danger" />}
-      </View>
-    </ScrollView>
+      {tagId && <Button label="Eliminar etiqueta" onPress={remove} variant="danger" />}
+    </ListScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: space.md, gap: space.sm },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 },
-  actions: { gap: space.sm, marginTop: space.md },
-});

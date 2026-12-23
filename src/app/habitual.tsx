@@ -1,19 +1,22 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { useCategories } from '@/categories';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
+import { Field, FormGroup } from '@/components/Field';
+import { ListScreen } from '@/components/ListScreen';
 import { pickDate, showAlert } from '@/dialogs';
 import { formatDate, formatNumber, toISODate, todayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { FREQUENCIES, NOTIFY_OPTIONS, type Frequency } from '@/recurrence';
 import { requestNotificationPermission, syncNotifications } from '@/reminders';
 import { deleteSchedule, getSchedule, saveSchedule } from '@/schedules';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { useKeyboardScroll } from '@/useKeyboardScroll';
 
 const tomorrowISO = () => {
@@ -71,7 +74,6 @@ export default function Habitual() {
     account: !isReminder && fromId === null ? 'Elige una cuenta.' : null,
   };
   const hasErrors = !!(errors.title || errors.amount || errors.account);
-  const err = (msg: string | null) => submitted && msg && <Text style={{ color: c.expense }}>{msg}</Text>;
 
   const changeKind = (k: 'expense' | 'income') => {
     setKind(k);
@@ -141,62 +143,64 @@ export default function Habitual() {
   const isCustomDate = date !== todayISO() && date !== tomorrowISO();
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}
-      keyboardShouldPersistTaps="handled">
+    <ListScreen
+      scrollRef={scrollRef}
+      bottomSpace={bottomSpace}
+      actionLabel={scheduleId ? 'Guardar cambios' : 'Guardar'}
+      onAction={save}>
       <Stack.Screen options={{ title: scheduleId ? 'Editar' : 'Nuevo pago o recordatorio' }} />
 
-      <View style={styles.chips}>
-        <Chip label="Pago habitual" icon="repeat-outline" selected={!isReminder} onPress={() => setIsReminder(false)} />
-        <Chip label="Recordatorio" icon="notifications-outline" selected={isReminder} onPress={() => setIsReminder(true)} />
-      </View>
-      <Text style={{ color: c.textMuted, fontSize: 13 }}>
-        {isReminder
-          ? 'Solo te avisa en la fecha (por ejemplo, una declaración o una cita). No registra ningún movimiento.'
-          : 'Te avisa y deja el movimiento listo para registrarlo con un toque (puedes ajustar el monto).'}
-      </Text>
+      <FormGroup index={0} label="¿Qué quieres crear?">
+        <View style={styles.pair}>
+          <Chip fit label="Pago habitual" icon="repeat-outline" selected={!isReminder} onPress={() => setIsReminder(false)} />
+          <Chip fit label="Recordatorio" icon="notifications-outline" selected={isReminder} onPress={() => setIsReminder(true)} />
+        </View>
+        <Text style={[typography.caption, { color: c.textMuted }]}>
+          {isReminder
+            ? 'Solo te avisa en la fecha (por ejemplo, una declaración o una cita). No registra ningún movimiento.'
+            : 'Te avisa y deja el movimiento listo para registrarlo con un toque (puedes ajustar el monto).'}
+        </Text>
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Nombre</Text>
-      <TextInput
+      <Field
+        index={1}
+        label="Nombre"
         value={title}
         onChangeText={setTitle}
         placeholder={isReminder ? 'Ej: Declaración de renta' : 'Ej: Arriendo, Netflix…'}
-        placeholderTextColor={c.textMuted}
         maxLength={40}
         accessibilityLabel="Nombre"
-        style={[styles.field, styles.input, { backgroundColor: c.surface, borderColor: c.border, color: c.text }]}
+        error={submitted ? errors.title : null}
       />
-      {err(errors.title)}
 
       {!isReminder && (
         <>
-          <View style={styles.chips}>
-            <Chip label="Gasto" selected={kind === 'expense'} onPress={() => changeKind('expense')} />
-            <Chip label="Ingreso" selected={kind === 'income'} onPress={() => changeKind('income')} />
-          </View>
+          <FormGroup index={2} label="Tipo de movimiento">
+            <View style={styles.pair}>
+              <Chip fit label="Gasto" color={c.expense} selected={kind === 'expense'} onPress={() => changeKind('expense')} />
+              <Chip fit label="Ingreso" color={c.income} selected={kind === 'income'} onPress={() => changeKind('income')} />
+            </View>
+          </FormGroup>
 
-          <Text style={[styles.label, { color: c.textMuted }]}>Monto</Text>
-          <View style={[styles.field, styles.amountRow, { backgroundColor: c.surface, borderColor: c.border }]}>
-            <Text style={{ color: amountColor, fontSize: 20, fontWeight: '700' }}>$</Text>
-            <TextInput
-              value={digits === '' ? '' : formatNumber(amount)}
-              onChangeText={onAmountChange}
-              placeholder="0"
-              placeholderTextColor={c.textMuted}
-              keyboardType="numeric"
-              accessibilityLabel="Monto en pesos"
-              style={[styles.amountInput, { color: amountColor }]}
-            />
-          </View>
-          {err(errors.amount)}
+          <Field
+            index={3}
+            amount
+            label="Monto"
+            color={amountColor}
+            left={<Text style={[typography.heading, { color: amountColor }]}>$</Text>}
+            value={digits === '' ? '' : formatNumber(amount)}
+            onChangeText={onAmountChange}
+            placeholder="0"
+            keyboardType="numeric"
+            accessibilityLabel="Monto en pesos"
+            error={submitted ? errors.amount : null}
+          />
 
-          <Text style={[styles.label, { color: c.textMuted }]}>Cuenta</Text>
-          {accountsData && accounts.length === 0 ? (
-            <Text style={{ color: c.textMuted }}>Primero crea una cuenta en Ajustes → Cuentas.</Text>
-          ) : (
-            <View style={styles.chips}>
-              {accounts.map((a) => (
+          <FormGroup row={!(accountsData && accounts.length === 0)} index={4} label="Cuenta" error={submitted ? errors.account : null}>
+            {accountsData && accounts.length === 0 ? (
+              <Text style={{ color: c.textMuted }}>Primero crea una cuenta en Ajustes → Cuentas.</Text>
+            ) : (
+              accounts.map((a) => (
                 <Chip
                   key={a.id}
                   label={a.name}
@@ -205,13 +209,11 @@ export default function Habitual() {
                   selected={a.id === fromId}
                   onPress={() => setAccountId(a.id)}
                 />
-              ))}
-            </View>
-          )}
-          {err(errors.account)}
+              ))
+            )}
+          </FormGroup>
 
-          <Text style={[styles.label, { color: c.textMuted }]}>Categoría (opcional)</Text>
-          <View style={styles.chips}>
+          <FormGroup row index={5} label="Categoría (opcional)">
             {categories
               .filter((k) => k.kind === kind)
               .map((k) => (
@@ -224,57 +226,45 @@ export default function Habitual() {
                   onPress={() => setCategoryId(k.id === categoryId ? null : k.id)}
                 />
               ))}
-          </View>
+          </FormGroup>
         </>
       )}
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Se repite</Text>
-      <View style={styles.chips}>
+      <FormGroup row index={6} label="Se repite">
         {FREQUENCIES.map((f) => (
           <Chip key={f.value} label={f.label} selected={frequency === f.value} onPress={() => setFrequency(f.value)} />
         ))}
-      </View>
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>{frequency === 'once' ? 'Fecha' : 'Próxima fecha'}</Text>
-      <View style={styles.chips}>
+      <FormGroup row label={frequency === 'once' ? 'Fecha' : 'Próxima fecha'}>
         <Chip label="Hoy" selected={date === todayISO()} onPress={() => setDate(todayISO())} />
         <Chip label="Mañana" selected={date === tomorrowISO()} onPress={() => setDate(tomorrowISO())} />
         <Chip label={isCustomDate ? formatDate(date) : 'Otra fecha'} icon="calendar-outline" selected={isCustomDate} onPress={openCalendar} />
-      </View>
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Avisarme</Text>
-      <View style={styles.chips}>
+      <FormGroup row label="Avisarme">
         {NOTIFY_OPTIONS.map((o) => (
           <Chip key={o.value} label={o.label} selected={daysBefore === o.value} onPress={() => setDaysBefore(o.value)} />
         ))}
-      </View>
+      </FormGroup>
 
       {scheduleId && (
-        <View style={[styles.field, styles.switchRow, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: c.text, fontWeight: '600' }}>Activo</Text>
-            <Text style={{ color: c.textMuted, fontSize: 13 }}>Si lo pausas, no avisa ni aparece en Pendientes.</Text>
+        <Card style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={[typography.body, { color: c.text, fontWeight: '600' }]}>Activo</Text>
+            <Text style={[typography.caption, { color: c.textMuted }]}>Si lo pausas, no avisa ni aparece en Pendientes.</Text>
           </View>
           <Switch value={active} onValueChange={setActive} accessibilityLabel="Activo" />
-        </View>
+        </Card>
       )}
 
-      <View style={styles.actions}>
-        <Button label={scheduleId ? 'Guardar cambios' : 'Guardar'} onPress={save} />
-        {scheduleId && <Button label="Eliminar" onPress={remove} variant="danger" />}
-      </View>
-    </ScrollView>
+      {scheduleId && <Button label="Eliminar" onPress={remove} variant="danger" />}
+    </ListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.md, gap: space.sm },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  field: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md },
-  input: { paddingVertical: 12, fontSize: 16 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  amountInput: { flex: 1, paddingVertical: 12, fontSize: 28, fontWeight: '800' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, marginTop: space.sm },
-  actions: { gap: space.sm, marginTop: space.md },
+  pair: { flexDirection: 'row', gap: space.sm },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  switchText: { flex: 1, gap: 2 },
 });

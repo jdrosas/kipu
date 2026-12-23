@@ -1,19 +1,22 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { useCategories } from '@/categories';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
+import { Field, FormGroup } from '@/components/Field';
+import { ListScreen } from '@/components/ListScreen';
 import { pickDate, showAlert } from '@/dialogs';
 import { formatDate, formatNumber, todayISO, yesterdayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { syncNotifications } from '@/reminders';
 import { getSchedule } from '@/schedules';
 import { useTags } from '@/tags';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { deleteTransaction, getTransactionForm, saveTransaction, type TxKind } from '@/transactions';
 import { useKeyboardScroll } from '@/useKeyboardScroll';
 
@@ -160,45 +163,46 @@ export default function Movimiento() {
   const amountColor = kind === 'expense' ? c.expense : kind === 'income' ? c.income : c.primary;
   const kindCategories = categories.filter((k) => k.kind === kind);
   const isCustomDate = date !== todayISO() && date !== yesterdayISO();
-  const err = (msg: string | null) => submitted && msg && <Text style={{ color: c.expense }}>{msg}</Text>;
+  const kindColor = { expense: c.expense, income: c.income, transfer: c.primary };
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}
-      keyboardShouldPersistTaps="handled">
+    <ListScreen
+      scrollRef={scrollRef}
+      bottomSpace={bottomSpace}
+      actionLabel={txId ? 'Guardar cambios' : 'Guardar'}
+      onAction={save}>
       <Stack.Screen options={{ title: txId ? 'Editar movimiento' : 'Nuevo movimiento' }} />
 
-      <View style={styles.chips}>
-        {KINDS.map((k) => (
-          <Chip key={k.id} label={k.label} selected={k.id === kind} onPress={() => changeKind(k.id)} />
-        ))}
-      </View>
+      <FormGroup label="Tipo" index={0}>
+        <View style={styles.kinds}>
+          {KINDS.map((k) => (
+            <Chip key={k.id} fit label={k.label} color={kindColor[k.id]} selected={k.id === kind} onPress={() => changeKind(k.id)} />
+          ))}
+        </View>
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Monto</Text>
-      <View style={[styles.field, styles.amountRow, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <Text style={{ color: amountColor, fontSize: 20, fontWeight: '700' }}>$</Text>
-        <TextInput
-          value={digits === '' ? '' : formatNumber(amount)}
-          onChangeText={onAmountChange}
-          placeholder="0"
-          placeholderTextColor={c.textMuted}
-          keyboardType="numeric"
-          accessibilityLabel="Monto en pesos"
-          style={[styles.amountInput, { color: amountColor }]}
-        />
-      </View>
-      {err(errors.amount)}
+      <Field
+        index={1}
+        amount
+        label="Monto"
+        color={amountColor}
+        left={<Text style={[typography.heading, { color: amountColor }]}>$</Text>}
+        value={digits === '' ? '' : formatNumber(amount)}
+        onChangeText={onAmountChange}
+        placeholder="0"
+        keyboardType="numeric"
+        accessibilityLabel="Monto en pesos"
+        error={submitted ? errors.amount : null}
+      />
 
       {accountsData && choices.length === 0 ? (
-        <View style={[styles.notice, { borderColor: c.border }]}>
+        <Card style={styles.notice}>
           <Text style={{ color: c.textMuted }}>Primero necesitas una cuenta para registrar movimientos.</Text>
           <Button label="Crear una cuenta" onPress={() => router.push('/cuenta')} variant="outline" />
-        </View>
+        </Card>
       ) : (
         <>
-          <Text style={[styles.label, { color: c.textMuted }]}>{isTransfer ? 'Desde la cuenta' : 'Cuenta'}</Text>
-          <View style={styles.chips}>
+          <FormGroup row index={2} label={isTransfer ? 'Desde la cuenta' : 'Cuenta'} error={submitted ? errors.account : null}>
             {choices.map((a) => (
               <Chip
                 key={a.id}
@@ -209,52 +213,43 @@ export default function Movimiento() {
                 onPress={() => pickFrom(a.id)}
               />
             ))}
-          </View>
-          {err(errors.account)}
+          </FormGroup>
 
           {isTransfer && (
-            <>
-              <Text style={[styles.label, { color: c.textMuted }]}>Hacia la cuenta</Text>
-              <View style={styles.chips}>
-                {choices
-                  .filter((a) => a.id !== fromId)
-                  .map((a) => (
-                    <Chip
-                      key={a.id}
-                      label={a.name}
-                      icon={a.icon as IconName}
-                      color={a.color}
-                      selected={a.id === toAccountId}
-                      onPress={() => setToAccountId(a.id)}
-                    />
-                  ))}
-              </View>
-              {err(errors.to)}
-            </>
+            <FormGroup row label="Hacia la cuenta" error={submitted ? errors.to : null}>
+              {choices
+                .filter((a) => a.id !== fromId)
+                .map((a) => (
+                  <Chip
+                    key={a.id}
+                    label={a.name}
+                    icon={a.icon as IconName}
+                    color={a.color}
+                    selected={a.id === toAccountId}
+                    onPress={() => setToAccountId(a.id)}
+                  />
+                ))}
+            </FormGroup>
           )}
         </>
       )}
 
       {!isTransfer && (
-        <>
-          <Text style={[styles.label, { color: c.textMuted }]}>Categoría (opcional)</Text>
-          <View style={styles.chips}>
-            {kindCategories.map((k) => (
-              <Chip
-                key={k.id}
-                label={k.name}
-                icon={k.icon as IconName}
-                color={k.color}
-                selected={k.id === categoryId}
-                onPress={() => setCategoryId(k.id === categoryId ? null : k.id)} // tocar de nuevo la quita
-              />
-            ))}
-          </View>
-        </>
+        <FormGroup row index={3} label="Categoría (opcional)">
+          {kindCategories.map((k) => (
+            <Chip
+              key={k.id}
+              label={k.name}
+              icon={k.icon as IconName}
+              color={k.color}
+              selected={k.id === categoryId}
+              onPress={() => setCategoryId(k.id === categoryId ? null : k.id)} // tocar de nuevo la quita
+            />
+          ))}
+        </FormGroup>
       )}
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Fecha</Text>
-      <View style={styles.chips}>
+      <FormGroup row index={4} label="Fecha">
         <Chip label="Hoy" selected={date === todayISO()} onPress={() => setDate(todayISO())} />
         <Chip label="Ayer" selected={date === yesterdayISO()} onPress={() => setDate(yesterdayISO())} />
         <Chip
@@ -263,49 +258,37 @@ export default function Movimiento() {
           selected={isCustomDate}
           onPress={openCalendar}
         />
-      </View>
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Etiquetas (opcional)</Text>
-      {tags.length === 0 ? (
-        <Text style={{ color: c.textMuted, fontSize: 13 }}>Aún no tienes etiquetas. Puedes crearlas en Ajustes.</Text>
-      ) : (
-        <View style={styles.chips}>
-          {tags.map((t) => (
+      <FormGroup row={tags.length > 0} index={5} label="Etiquetas (opcional)">
+        {tags.length === 0 ? (
+          <Text style={[typography.caption, { color: c.textMuted }]}>Aún no tienes etiquetas. Puedes crearlas en Ajustes.</Text>
+        ) : (
+          tags.map((t) => (
             <Chip key={t.id} label={t.name} color={t.color} selected={tagIds.includes(t.id)} onPress={() => toggleTag(t.id)} />
-          ))}
-        </View>
-      )}
+          ))
+        )}
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Comentario (opcional)</Text>
-      <TextInput
+      <Field
+        index={6}
+        label="Comentario (opcional)"
         value={note}
         onChangeText={setNote}
         placeholder="Ej: almuerzo con el equipo"
-        placeholderTextColor={c.textMuted}
         multiline
         maxLength={200}
         onFocus={onInputFocus}
         onBlur={onInputBlur}
         accessibilityLabel="Comentario"
-        style={[styles.field, styles.note, { backgroundColor: c.surface, borderColor: c.border, color: c.text }]}
       />
 
-      <View style={styles.actions}>
-        <Button label={txId ? 'Guardar cambios' : 'Guardar'} onPress={save} />
-        {txId && <Button label="Eliminar movimiento" onPress={remove} variant="danger" />}
-      </View>
-    </ScrollView>
+      {txId && <Button label="Eliminar movimiento" onPress={remove} variant="danger" />}
+    </ListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.md, gap: space.sm },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  field: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  amountInput: { flex: 1, paddingVertical: 12, fontSize: 28, fontWeight: '800' },
-  note: { paddingVertical: 12, fontSize: 16, minHeight: 80, textAlignVertical: 'top' },
-  notice: { borderWidth: 1, borderStyle: 'dashed', borderRadius: radius.md, padding: space.md, gap: space.sm },
-  actions: { gap: space.sm, marginTop: space.md },
+  kinds: { flexDirection: 'row', gap: space.sm },
+  notice: { borderWidth: 1, borderStyle: 'dashed', gap: space.sm },
 });

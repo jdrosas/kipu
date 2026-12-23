@@ -1,12 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { COLOR_PRESETS } from '@/color';
+import { COLOR_PRESETS, withAlpha } from '@/color';
 import { Button } from '@/components/Button';
 import { ColorPicker } from '@/components/ColorPicker';
+import { Field, FormGroup } from '@/components/Field';
 import { IconPicker } from '@/components/IconPicker';
+import { ListScreen } from '@/components/ListScreen';
 import {
   countCategoryMovements,
   deleteCategory,
@@ -16,7 +18,7 @@ import {
 } from '@/categories';
 import { showAlert } from '@/dialogs';
 import { categoryIcons, DEFAULT_CATEGORY_ICON } from '@/icons';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { useKeyboardScroll } from '@/useKeyboardScroll';
 
 export default function Categoria() {
@@ -82,47 +84,43 @@ export default function Categoria() {
   }
 
   const isExpense = kind === 'expense';
+  const kindColor = isExpense ? c.expense : c.income;
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}
-      keyboardShouldPersistTaps="handled">
+    <ListScreen scrollRef={scrollRef} bottomSpace={bottomSpace} actionLabel="Guardar" onAction={save}>
       <Stack.Screen options={{ title: categoryId ? 'Editar categoría' : 'Nueva categoría' }} />
 
-      <Text style={{ color: isExpense ? c.expense : c.income, fontWeight: '700' }}>
-        Categoría de {isExpense ? 'gastos' : 'ingresos'}
-      </Text>
+      {/* El tipo no se puede cambiar aquí: se muestra como una etiqueta, no como un control. */}
+      <View style={[styles.kind, { backgroundColor: withAlpha(kindColor, 0.134) }]}>
+        <Text style={[typography.caption, { color: kindColor, fontWeight: '700' }]}>
+          Categoría de {isExpense ? 'gastos' : 'ingresos'}
+        </Text>
+      </View>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Nombre</Text>
-      <TextInput
+      <Field
+        index={0}
+        label="Nombre"
         value={name}
         onChangeText={setName}
         placeholder={isExpense ? 'Ej: Mercado, Gimnasio…' : 'Ej: Freelance, Arriendos…'}
-        placeholderTextColor={c.textMuted}
         maxLength={30}
         accessibilityLabel="Nombre de la categoría"
-        style={[styles.input, { backgroundColor: c.surface, borderColor: c.border, color: c.text }]}
+        error={submitted ? nameError : null}
       />
-      {submitted && nameError && <Text style={{ color: c.expense }}>{nameError}</Text>}
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Símbolo</Text>
-      <IconPicker icons={categoryIcons(kind)} value={icon} color={color} onChange={setIcon} />
+      <FormGroup index={1} label="Símbolo">
+        <IconPicker icons={categoryIcons(kind)} value={icon} color={color} onChange={setIcon} />
+      </FormGroup>
 
-      <Text style={[styles.label, { color: c.textMuted }]}>Color</Text>
-      <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
+      <FormGroup index={2} label="Color">
+        <ColorPicker value={color} onChange={setColor} onInputFocus={onInputFocus} onInputBlur={onInputBlur} />
+      </FormGroup>
 
-      <View style={styles.actions}>
-        <Button label="Guardar" onPress={save} />
-        {categoryId && <Button label="Eliminar categoría" onPress={remove} variant="danger" />}
-      </View>
-    </ScrollView>
+      {categoryId && <Button label="Eliminar categoría" onPress={remove} variant="danger" />}
+    </ListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.md, gap: space.sm },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', marginTop: space.sm },
-  input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 },
-  actions: { gap: space.sm, marginTop: space.md },
+  kind: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs + 2 },
 });

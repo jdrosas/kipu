@@ -1,16 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccounts } from '@/accounts';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { FormGroup } from '@/components/Field';
+import { PressableScale } from '@/components/PressableScale';
 import { useCategories } from '@/categories';
 import type { IconName } from '@/icons';
 import { useTags } from '@/tags';
 import { useTabBarSpace } from '@/tabBarSpace';
-import { space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 import { NO_FILTER, type TxFilter, type TxKind } from '@/transactions';
 
 type Props = { initial: TxFilter; onApply: (f: TxFilter) => void; onClose: () => void };
@@ -22,21 +25,17 @@ const KINDS: { value: TxKind | null; label: string }[] = [
   { value: 'transfer', label: 'Transferencias' },
 ];
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  const c = useTheme();
-  return (
-    <View style={styles.group}>
-      <Text style={[styles.label, { color: c.textMuted }]}>{label}</Text>
-      <View style={styles.chips}>{children}</View>
-    </View>
-  );
-}
+// Entra y sale con un fundido corto (reanimated aplica «reducir movimiento»). Al ser la raíz del componente, el
+// fundido de salida corre aunque Movimientos lo desmonte de inmediato.
+const ENTER = FadeIn.duration(160);
+const EXIT = FadeOut.duration(120);
 
 // Capa que cubre la pantalla de Movimientos (sin ventana nueva: abre al instante). Trabaja sobre un borrador:
 // nada cambia en la lista hasta pulsar «Ver resultados».
 export function FilterSheet({ initial, onApply, onClose }: Props) {
   const c = useTheme();
   const tabSpace = useTabBarSpace();
+  const { top } = useSafeAreaInsets();
   const [draft, setDraft] = useState(initial);
   const accounts = useAccounts();
   const categories = useCategories();
@@ -65,22 +64,22 @@ export function FilterSheet({ initial, onApply, onClose }: Props) {
   const visibleCategories = (categories ?? []).filter((k) => !draft.kind || k.kind === draft.kind);
 
   return (
-    <SafeAreaView edges={['top']} style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]}>
+    <Animated.View entering={ENTER} exiting={EXIT} style={[StyleSheet.absoluteFill, { paddingTop: top, backgroundColor: c.background }]}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: c.text }]}>Filtros</Text>
-        <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar filtros">
+        <Text style={[typography.title, { color: c.text }]}>Filtros</Text>
+        <PressableScale onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar filtros" style={styles.close}>
           <Ionicons name="close" size={26} color={c.text} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Group label="Tipo">
+        <FormGroup row index={0} label="Tipo">
           {KINDS.map((k) => (
             <Chip key={k.label} label={k.label} selected={draft.kind === k.value} onPress={() => pickKind(k.value)} />
           ))}
-        </Group>
+        </FormGroup>
 
-        <Group label="Cuenta">
+        <FormGroup row index={1} label="Cuenta">
           <Chip label="Todas" selected={draft.accountId === null} onPress={() => set({ accountId: null })} />
           {accounts?.map((a) => (
             <Chip
@@ -92,10 +91,10 @@ export function FilterSheet({ initial, onApply, onClose }: Props) {
               onPress={() => set({ accountId: a.id })}
             />
           ))}
-        </Group>
+        </FormGroup>
 
         {draft.kind !== 'transfer' && (
-          <Group label="Categoría">
+          <FormGroup row index={2} label="Categoría">
             <Chip label="Todas" selected={draft.categoryId === null} onPress={() => set({ categoryId: null })} />
             <Chip label="Sin categoría" selected={draft.categoryId === 'none'} onPress={() => set({ categoryId: 'none' })} />
             {visibleCategories.map((k) => (
@@ -108,21 +107,21 @@ export function FilterSheet({ initial, onApply, onClose }: Props) {
                 onPress={() => set({ categoryId: k.id })}
               />
             ))}
-          </Group>
+          </FormGroup>
         )}
 
         {tags && tags.length > 0 && (
-          <Group label="Etiqueta">
+          <FormGroup row index={3} label="Etiqueta">
             <Chip label="Todas" selected={draft.tagId === null} onPress={() => set({ tagId: null })} />
             {tags.map((t) => (
               <Chip key={t.id} label={t.name} color={t.color} selected={draft.tagId === t.id} onPress={() => set({ tagId: t.id })} />
             ))}
-          </Group>
+          </FormGroup>
         )}
       </ScrollView>
 
       {/* La barra flotante de las pestañas queda por encima de esta capa: el pie se sube para no quedar tapado. */}
-      <View style={[styles.footer, { borderTopColor: c.border, paddingBottom: space.md + tabSpace }]}>
+      <View style={[styles.footer, { backgroundColor: c.surface, borderTopColor: c.border, paddingBottom: space.md + tabSpace }]}>
         <View style={styles.half}>
           {/* «Limpiar» solo quita los criterios de este panel; el texto, el mes y el rango se manejan en la pantalla */}
           <Button
@@ -135,17 +134,14 @@ export function FilterSheet({ initial, onApply, onClose }: Props) {
           <Button label="Ver resultados" onPress={() => onApply(draft)} />
         </View>
       </View>
-    </SafeAreaView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space.md },
-  title: { fontSize: 28, fontWeight: '700' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm, paddingHorizontal: space.md },
+  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: space.md, paddingBottom: space.lg, gap: space.lg },
-  group: { gap: space.sm },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   footer: { flexDirection: 'row', gap: space.sm, padding: space.md, borderTopWidth: StyleSheet.hairlineWidth },
   half: { flex: 1 },
 });

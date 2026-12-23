@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
+import { PressableScale } from '@/components/PressableScale';
 import { radius, useTheme } from '@/theme';
 
 type Props = {
@@ -16,19 +17,21 @@ export function Button({ label, onPress, variant = 'primary', disabled = false }
   const filled = variant === 'primary';
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       style={[styles.button, disabled && styles.disabled, filled ? { backgroundColor: accent } : { borderWidth: 1, borderColor: accent }]}>
-      <Text style={[styles.text, { color: filled ? c.onPrimary : accent }]}>{label}</Text>
-    </Pressable>
+      <Text style={[styles.text, { color: filled ? c.onPrimary : accent }]} numberOfLines={2}>
+        {label}
+      </Text>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { borderRadius: radius.md, paddingVertical: 14, alignItems: 'center' },
+  button: { borderRadius: radius.md, minHeight: 48, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },
-  text: { fontSize: 16, fontWeight: '700' },
+  text: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });

@@ -1,43 +1,40 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Account } from '@/accounts';
+import { withAlpha } from '@/color';
+import { Card } from '@/components/Card';
 import type { IconName } from '@/icons';
 import { formatCOP } from '@/format';
-import { radius, space, useTheme } from '@/theme';
+import { space, typography, useTheme } from '@/theme';
 
 export function AccountRow({ account: a, onPress }: { account: Account; onPress?: () => void }) {
   const c = useTheme();
   return (
-    <Pressable
+    <Card
       onPress={onPress}
-      disabled={!onPress}
+      accessible
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${a.name}, saldo ${formatCOP(a.balance)}`}
-      style={[styles.row, { backgroundColor: c.surface, borderColor: c.border }, a.archived === 1 && styles.archived]}>
-      <View style={[styles.badge, { backgroundColor: a.color + '22' }]}>
+      style={[styles.row, a.archived === 1 && styles.archived]}>
+      <View style={[styles.badge, { backgroundColor: withAlpha(a.color, 0.134) }]}>
         {/* a.icon viene de la base de datos como texto; solo se guardan nombres válidos de Ionicons */}
         <Ionicons name={a.icon as IconName} size={22} color={a.color} />
       </View>
       <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
         {a.name}
       </Text>
-      <Text style={[styles.balance, { color: a.balance < 0 ? c.expense : c.text }]}>{formatCOP(a.balance)}</Text>
-    </Pressable>
+      <Text style={[styles.balance, { color: a.balance < 0 ? c.expense : c.text }]} numberOfLines={1}>
+        {formatCOP(a.balance)}
+      </Text>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm + 4 },
   archived: { opacity: 0.55 },
   badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  name: { flex: 1, fontSize: 16, fontWeight: '600' },
-  balance: { fontSize: 16, fontWeight: '700' },
+  name: { ...typography.body, flex: 1, fontWeight: '600' },
+  balance: { ...typography.body, fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 0 },
 });
