@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "kipu",
+    "name": "Kipu",
     "slug": "kipu",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,10 +18,6 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
