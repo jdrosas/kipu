@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Quipu: cordón principal con tres cordones colgantes y nudos. Contenido dentro del 66% central (zona segura del ícono adaptativo). -->
+  <g transform="translate(0,-25)" stroke-linecap="round">
+    <path d="M250 340H774" stroke="#FFFFFF" stroke-width="34" fill="none"/>
+    <g stroke="#FFFFFF" stroke-width="28" fill="none">
+      <path d="M330 340V650"/>
+      <path d="M512 340V730"/>
+      <path d="M694 340V600"/>
+    </g>
+    <g fill="#FBBF24">
+      <circle cx="330" cy="450" r="31"/><circle cx="330" cy="550" r="31"/>
+      <circle cx="512" cy="450" r="31"/><circle cx="512" cy="550" r="31"/><circle cx="512" cy="650" r="31"/>
+      <circle cx="694" cy="450" r="31"/><circle cx="694" cy="530" r="31"/>
+    </g>
+  </g>
+</svg>

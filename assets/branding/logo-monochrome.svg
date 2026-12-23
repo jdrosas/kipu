@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Silueta de una sola tinta (íconos temáticos de Android 13+ y ícono de notificación). Los nudos se ven como cuentas más gruesas. -->
+  <g transform="translate(0,-25)" stroke-linecap="round" fill="#FFFFFF" stroke="#FFFFFF">
+    <path d="M250 340H774" stroke-width="34" fill="none"/>
+    <g stroke-width="28" fill="none"><path d="M330 340V650"/><path d="M512 340V730"/><path d="M694 340V600"/></g>
+    <g stroke="none">
+      <circle cx="330" cy="450" r="38"/><circle cx="330" cy="550" r="38"/>
+      <circle cx="512" cy="450" r="38"/><circle cx="512" cy="550" r="38"/><circle cx="512" cy="650" r="38"/>
+      <circle cx="694" cy="450" r="38"/><circle cx="694" cy="530" r="38"/>
+    </g>
+  </g>
+</svg>
