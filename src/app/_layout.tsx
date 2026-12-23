@@ -18,6 +18,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: c.background },
         }}>
         <Stack.Screen name="movimiento" options={{ headerShown: true, presentation: 'modal' }} />
+        <Stack.Screen name="respaldo" options={{ headerShown: true, title: 'Respaldo' }} />
         <Stack.Screen name="cuentas" options={{ headerShown: true, title: 'Cuentas' }} />
         <Stack.Screen name="cuenta" options={{ headerShown: true, presentation: 'modal' }} />
         <Stack.Screen name="categorias" options={{ headerShown: true, title: 'Categorías' }} />

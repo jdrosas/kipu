@@ -92,6 +92,9 @@ const MIGRATIONS: string[] = [
   `,
 ];
 
+// Versión actual del esquema: el respaldo la guarda para saber con qué versión de Kipu se creó.
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
 // Se ejecuta una vez al abrir la app (SQLiteProvider.onInit): crea o actualiza el esquema.
 export async function initializeDatabase(db: SQLiteDatabase) {
   // Estos ajustes son por conexión y van fuera de la transacción.

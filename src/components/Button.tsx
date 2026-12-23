@@ -7,9 +7,10 @@ type Props = {
   onPress: () => void;
   // primary: relleno · outline: borde del color principal · danger: borde rojo (acciones destructivas)
   variant?: 'primary' | 'outline' | 'danger';
+  disabled?: boolean; // mientras hay una operación en curso (por ejemplo, importar un respaldo)
 };
 
-export function Button({ label, onPress, variant = 'primary' }: Props) {
+export function Button({ label, onPress, variant = 'primary', disabled = false }: Props) {
   const c = useTheme();
   const accent = variant === 'danger' ? c.expense : c.primary;
   const filled = variant === 'primary';
@@ -17,8 +18,10 @@ export function Button({ label, onPress, variant = 'primary' }: Props) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      style={[styles.button, filled ? { backgroundColor: accent } : { borderWidth: 1, borderColor: accent }]}>
+      accessibilityState={{ disabled }}
+      style={[styles.button, disabled && styles.disabled, filled ? { backgroundColor: accent } : { borderWidth: 1, borderColor: accent }]}>
       <Text style={[styles.text, { color: filled ? '#FFFFFF' : accent }]}>{label}</Text>
     </Pressable>
   );
@@ -26,5 +29,6 @@ export function Button({ label, onPress, variant = 'primary' }: Props) {
 
 const styles = StyleSheet.create({
   button: { borderRadius: radius.md, paddingVertical: 14, alignItems: 'center' },
+  disabled: { opacity: 0.5 },
   text: { fontSize: 16, fontWeight: '700' },
 });

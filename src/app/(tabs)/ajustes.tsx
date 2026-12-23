@@ -28,6 +28,7 @@ export default function Ajustes() {
       <SettingsRow icon="wallet-outline" label="Cuentas" href="/cuentas" />
       <SettingsRow icon="apps-outline" label="Categorías" href="/categorias" />
       <SettingsRow icon="pricetags-outline" label="Etiquetas" href="/etiquetas" />
+      <SettingsRow icon="cloud-upload-outline" label="Respaldo" href="/respaldo" />
     </SafeAreaView>
   );
 }

@@ -1,0 +1,145 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { BackupError, createBackup, parseBackup, restoreBackup } from '@/backup';
+import { Button } from '@/components/Button';
+import { SCHEMA_VERSION } from '@/db';
+import { formatDate, todayISO } from '@/format';
+import type { IconName } from '@/icons';
+import { radius, space, useTheme } from '@/theme';
+
+const MAX_BYTES = 25 * 1024 * 1024; // un respaldo real pesa unos pocos MB; esto evita leer archivos gigantes por error
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function Card({ icon, title, children }: { icon: IconName; title: string; children: React.ReactNode }) {
+  const c = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={styles.cardHeader}>
+        <Ionicons name={icon} size={22} color={c.primary} />
+        <Text style={[styles.cardTitle, { color: c.text }]}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export default function Respaldo() {
+  const c = useTheme();
+  const db = useSQLiteContext();
+  const [busy, setBusy] = useState(false);
+
+  async function exportBackup() {
+    setBusy(true);
+    try {
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('No disponible', 'Este teléfono no permite compartir archivos desde Kipu.');
+        return;
+      }
+      const json = await createBackup(db, SCHEMA_VERSION);
+      const file = new File(Paths.cache, `kipu-respaldo-${todayISO()}.json`);
+      file.create({ overwrite: true });
+      await file.write(json);
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Guardar respaldo de Kipu' });
+    } catch (e) {
+      console.error('exportBackup', e);
+      Alert.alert('No se pudo exportar', `Intenta de nuevo.\n\nDetalle: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importBackup() {
+    setBusy(true);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      if (picked.canceled) return;
+      const asset = picked.assets[0];
+      if (asset.size !== undefined && asset.size > MAX_BYTES) {
+        throw new BackupError('El archivo es demasiado grande para ser un respaldo de Kipu.');
+      }
+
+      // Se lee y se valida TODO antes de tocar la base de datos.
+      // ponytail: fetch en vez de File.text(): el selector copia a una carpeta de caché que el API File de
+      // Expo Go rechaza ("Missing READ permission"); fetch lee rutas file:// en Android sin ese filtro.
+      const text = await (await fetch(asset.uri)).text();
+      const backup = parseBackup(text, SCHEMA_VERSION);
+      const now = await db.getFirstAsync<{ accounts: number; transactions: number }>(
+        'SELECT (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM transactions) AS transactions',
+      );
+      const accounts = backup.tables.accounts.length;
+      const transactions = backup.tables.transactions.length;
+      const day = backup.exportedAt.slice(0, 10);
+      const dated = /^\d{4}-\d{2}-\d{2}$/.test(day) ? `, exportado el ${formatDate(day)}` : '';
+
+      const confirmed = await new Promise<boolean>((resolve) =>
+        Alert.alert(
+          '¿Reemplazar tus datos?',
+          `El respaldo tiene ${plural(accounts, 'cuenta', 'cuentas')} y ${plural(transactions, 'movimiento', 'movimientos')}${dated}.\n\n` +
+            `Ahora tienes ${plural(now?.accounts ?? 0, 'cuenta', 'cuentas')} y ${plural(now?.transactions ?? 0, 'movimiento', 'movimientos')}. ` +
+            'Al continuar se reemplazarán por completo y no se puede deshacer.\n\n' +
+            'Si no estás seguro, cancela y exporta primero un respaldo de lo que tienes ahora.',
+          [
+            { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Reemplazar mis datos', style: 'destructive', onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        ),
+      );
+      if (!confirmed) return;
+
+      await restoreBackup(db, backup);
+      Alert.alert('Respaldo importado', `Se cargaron ${plural(accounts, 'cuenta', 'cuentas')} y ${plural(transactions, 'movimiento', 'movimientos')}.`);
+    } catch (e) {
+      console.error('importBackup', e);
+      Alert.alert(
+        'No se pudo importar',
+        e instanceof BackupError
+          ? e.message
+          : 'No se pudo leer el archivo o tiene datos que Kipu no puede aceptar. Tus datos actuales no se modificaron.\n\n' +
+              // ponytail: el detalle técnico (sin datos del usuario) ayuda a diagnosticar fallos propios del dispositivo
+              `Detalle: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={{ color: c.textMuted }}>
+        Tus datos viven solo en este teléfono. Si lo pierdes o desinstalas Kipu, se pierden. Haz un respaldo de vez en
+        cuando y guárdalo fuera del teléfono.
+      </Text>
+
+      <Card icon="cloud-upload-outline" title="Exportar respaldo">
+        <Text style={{ color: c.textMuted }}>
+          Crea un archivo con tus cuentas, categorías, etiquetas y movimientos. Guárdalo en Drive, envíalo a tu correo o
+          cópialo a tu computador. Contiene tu información financiera: compártelo solo con lugares de confianza.
+        </Text>
+        <Button label={busy ? 'Trabajando…' : 'Exportar respaldo'} onPress={exportBackup} disabled={busy} />
+      </Card>
+
+      <Card icon="cloud-download-outline" title="Importar respaldo">
+        <Text style={{ color: c.textMuted }}>
+          Reemplaza todos los datos de Kipu por los de un respaldo. Sirve si cambias de teléfono o reinstalas la app.
+          Antes de continuar verás qué contiene el archivo y se te pedirá confirmación.
+        </Text>
+        <Button label={busy ? 'Trabajando…' : 'Importar respaldo'} onPress={importBackup} variant="danger" disabled={busy} />
+      </Card>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: space.md, gap: space.md },
+  card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.md },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  cardTitle: { fontSize: 18, fontWeight: '700' },
+});
