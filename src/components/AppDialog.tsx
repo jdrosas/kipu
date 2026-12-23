@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { DatePickerCard } from '@/components/DatePicker';
 import { DialogButton, DialogShell, type Close } from '@/components/DialogShell';
 import { useDialog, type AlertButton, type DialogItem } from '@/dialogs';
@@ -58,6 +59,14 @@ export function DialogHost() {
             onCancel={() => close(() => item.resolve(null))}
           />
         )}
+      </DialogShell>
+    );
+  }
+  // Calculadora de monto: hoja inferior; atrás / tocar fuera = null (el monto no cambia).
+  if (item.kind === 'amount') {
+    return (
+      <DialogShell key={item.id} bottom onBack={(close) => close(() => item.resolve(null))}>
+        {(close) => <CalculatorSheet initial={item.initial} onDone={(v) => close(() => item.resolve(v))} />}
       </DialogShell>
     );
   }

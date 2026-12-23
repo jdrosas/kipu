@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -65,12 +65,34 @@ type FieldProps = Omit<TextInputProps, 'style'> & {
 
 // Campo de texto: fondo surface, borde fino que pasa a `primary` al enfocar con una transición suave, rótulo pequeño
 // encima. ponytail: solo el TextInput recibe el toque; el relleno lateral del marco no enfoca.
-export function Field({ label, error, left, right, amount, color, index, multiline, onFocus, onBlur, ...input }: FieldProps) {
+// Con `onPress` es de solo lectura y tocable (muestra `value` o, vacío, `placeholder`; abre un selector propio).
+export function Field({ label, error, left, right, amount, color, index, multiline, onFocus, onBlur, onPress, ...input }: FieldProps) {
   const c = useTheme();
   const idle = error ? c.expense : c.border;
   const focus = useSharedValue(0);
   const frame = useAnimatedStyle(() => ({ borderColor: interpolateColor(focus.get(), [0, 1], [idle, c.primary]) }));
   const text = color ?? c.text;
+
+  if (onPress) {
+    return (
+      <Block index={index}>
+        {label && <Label>{label}</Label>}
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={input.accessibilityLabel ?? label}>
+          <Animated.View style={[styles.frame, { backgroundColor: c.surface }, frame]}>
+            {left}
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={amount ? 1.2 : undefined}
+              style={[styles.input, amount && styles.amount, { color: input.value ? text : c.textMuted }]}>
+              {input.value || input.placeholder}
+            </Text>
+            {right}
+          </Animated.View>
+        </Pressable>
+        {error ? <ErrorText message={error} /> : null}
+      </Block>
+    );
+  }
 
   return (
     <Block index={index}>

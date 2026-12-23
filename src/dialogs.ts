@@ -11,6 +11,7 @@ export type DialogItem = { id: number } & (
   | { kind: 'alert'; title: string; message?: string; buttons: AlertButton[] }
   | { kind: 'date'; initial: string; resolve: (v: string | null) => void }
   | { kind: 'range'; initial?: DateRange; resolve: (v: DateRange | null) => void }
+  | { kind: 'amount'; initial: number; resolve: (v: number | null) => void }
 );
 
 let queue: DialogItem[] = [];
@@ -50,3 +51,10 @@ export const pickDate = (initial: string) =>
 // Calendario de rango. Devuelve {start, end} (inclusivos) o null si se cancela. Sin `initial` parte del mes actual.
 export const pickRange = (initial?: DateRange) =>
   new Promise<DateRange | null>((resolve) => push({ id: ++nextId, kind: 'range', initial, resolve }));
+
+// Calculadora de monto (hoja inferior). Devuelve el monto entero en pesos (> 0) o null si se cancela.
+// Un doble toque no apila una segunda hoja: la segunda llamada resuelve null mientras haya una pendiente.
+export const pickAmount = (initial?: number | null) =>
+  queue.some((d) => d.kind === 'amount')
+    ? Promise.resolve<number | null>(null)
+    : new Promise<number | null>((resolve) => push({ id: ++nextId, kind: 'amount', initial: initial && initial > 0 ? initial : 0, resolve }));

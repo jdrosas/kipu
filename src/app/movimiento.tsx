@@ -5,13 +5,14 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { useCategories } from '@/categories';
+import { AmountField } from '@/components/AmountField';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { Field, FormGroup } from '@/components/Field';
 import { ListScreen } from '@/components/ListScreen';
 import { pickDate, showAlert } from '@/dialogs';
-import { formatDate, formatNumber, todayISO, yesterdayISO } from '@/format';
+import { formatDate, todayISO, yesterdayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { syncNotifications } from '@/reminders';
 import { getSchedule } from '@/schedules';
@@ -40,7 +41,7 @@ export default function Movimiento() {
   const tags = useTags() ?? [];
 
   const [kind, setKind] = useState<TxKind>('expense');
-  const [digits, setDigits] = useState(''); // monto: solo dígitos, el formato con puntos se aplica al mostrarlo
+  const [digits, setDigits] = useState(''); // monto: solo dígitos (lo fija la calculadora); el formato con puntos se aplica al mostrarlo
   const [accountId, setAccountId] = useState<number | null>(null); // null = aún no eligió: se usa la primera cuenta
   const [toAccountId, setToAccountId] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -108,7 +109,6 @@ export default function Movimiento() {
   };
   const toggleTag = (tid: number) =>
     setTagIds((prev) => (prev.includes(tid) ? prev.filter((x) => x !== tid) : [...prev, tid]));
-  const onAmountChange = (t: string) => setDigits(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12));
 
   const openCalendar = async () => {
     const picked = await pickDate(date); // calendario propio; null = canceló
@@ -181,18 +181,12 @@ export default function Movimiento() {
         </View>
       </FormGroup>
 
-      <Field
+      <AmountField
         index={1}
-        amount
-        label="Monto"
+        amount={amount}
         color={amountColor}
-        left={<Text style={[typography.heading, { color: amountColor }]}>$</Text>}
-        value={digits === '' ? '' : formatNumber(amount)}
-        onChangeText={onAmountChange}
-        placeholder="0"
-        keyboardType="numeric"
-        accessibilityLabel="Monto en pesos"
         error={submitted ? errors.amount : null}
+        onChange={(v) => setDigits(String(v))}
       />
 
       {accountsData && choices.length === 0 ? (

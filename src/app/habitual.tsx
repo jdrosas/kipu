@@ -5,13 +5,14 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { useCategories } from '@/categories';
+import { AmountField } from '@/components/AmountField';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { Field, FormGroup } from '@/components/Field';
 import { ListScreen } from '@/components/ListScreen';
 import { pickDate, showAlert } from '@/dialogs';
-import { formatDate, formatNumber, toISODate, todayISO } from '@/format';
+import { formatDate, toISODate, todayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { FREQUENCIES, NOTIFY_OPTIONS, type Frequency } from '@/recurrence';
 import { requestNotificationPermission, syncNotifications } from '@/reminders';
@@ -79,7 +80,6 @@ export default function Habitual() {
     setKind(k);
     setCategoryId(null); // las categorías de gasto y de ingreso son distintas
   };
-  const onAmountChange = (t: string) => setDigits(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12));
   const openCalendar = async () => {
     const picked = await pickDate(date); // calendario propio; null = canceló
     if (picked) setDate(picked);
@@ -182,18 +182,12 @@ export default function Habitual() {
             </View>
           </FormGroup>
 
-          <Field
+          <AmountField
             index={3}
-            amount
-            label="Monto"
+            amount={amount}
             color={amountColor}
-            left={<Text style={[typography.heading, { color: amountColor }]}>$</Text>}
-            value={digits === '' ? '' : formatNumber(amount)}
-            onChangeText={onAmountChange}
-            placeholder="0"
-            keyboardType="numeric"
-            accessibilityLabel="Monto en pesos"
             error={submitted ? errors.amount : null}
+            onChange={(v) => setDigits(String(v))}
           />
 
           <FormGroup row={!(accountsData && accounts.length === 0)} index={4} label="Cuenta" error={submitted ? errors.account : null}>
