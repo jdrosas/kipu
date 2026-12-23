@@ -3,7 +3,10 @@ import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { DialogHost } from '@/components/AppDialog';
+import { LockScreen } from '@/components/LockScreen';
 import { DB_NAME, initializeDatabase } from '@/db';
+import { loadLock, useLock } from '@/lock';
 import { syncNotifications } from '@/reminders';
 import { loadTheme, useTheme } from '@/theme';
 
@@ -19,13 +22,24 @@ function NotificationSync() {
 
 // Lee modo y color base de settings y los aplica ANTES de dibujar la primera pantalla, para que no se vea
 // un instante el tema por defecto. La base ya está abierta aquí, así que la lectura tarda unos milisegundos.
+// Con el bloqueo activo la lectura de ajustes también decide si se arranca bloqueada: hasta desbloquear por primera vez
+// no se monta nada de la app (`opened`), así no se ve ni un instante el Inicio. LockScreen va al final, por encima de todo.
 function ThemeGate({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [ready, setReady] = useState(false);
+  const { opened } = useLock();
   useEffect(() => {
-    loadTheme(db).then(() => setReady(true));
+    loadTheme(db)
+      .then(() => loadLock(db))
+      .then(() => setReady(true));
   }, [db]);
-  return ready ? children : null;
+  if (!ready) return null;
+  return (
+    <>
+      {opened ? children : null}
+      <LockScreen />
+    </>
+  );
 }
 
 export default function RootLayout() {
@@ -53,6 +67,7 @@ export default function RootLayout() {
           <Stack.Screen name="etiquetas" options={{ headerShown: true, title: 'Etiquetas' }} />
           <Stack.Screen name="etiqueta" options={{ headerShown: true, presentation: 'modal' }} />
         </Stack>
+        <DialogHost />
       </ThemeGate>
     </SQLiteProvider>
   );

@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { onColor } from '@/color';
+import { showAlert } from '@/dialogs';
 import { formatCOP, formatDate, todayISO } from '@/format';
 import { syncNotifications } from '@/reminders';
 import { advanceSchedule, type DueSchedule } from '@/schedules';
@@ -23,12 +24,12 @@ export function Pending({ items, onChanged }: Props) {
       await syncNotifications(db);
       onChanged();
     } catch {
-      Alert.alert('No se pudo actualizar', 'Intenta de nuevo.');
+      showAlert('No se pudo actualizar', 'Intenta de nuevo.');
     }
   }
 
   function skip(s: DueSchedule) {
-    Alert.alert(`¿Omitir «${s.title}»?`, 'No se registrará ningún movimiento y pasará a su siguiente fecha.', [
+    showAlert(`¿Omitir «${s.title}»?`, 'No se registrará ningún movimiento y pasará a su siguiente fecha.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Omitir', style: 'destructive', onPress: () => advance(s.id) },
     ]);

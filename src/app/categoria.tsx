@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { COLOR_PRESETS } from '@/color';
 import { Button } from '@/components/Button';
@@ -14,6 +14,7 @@ import {
   saveCategory,
   type CategoryKind,
 } from '@/categories';
+import { showAlert } from '@/dialogs';
 import { categoryIcons, DEFAULT_CATEGORY_ICON } from '@/icons';
 import { radius, space, useTheme } from '@/theme';
 import { useKeyboardScroll } from '@/useKeyboardScroll';
@@ -52,7 +53,7 @@ export default function Categoria() {
       await saveCategory(db, { name: name.trim(), kind, color, icon }, categoryId);
       router.back();
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.');
+      showAlert('No se pudo guardar', 'Intenta de nuevo.');
     }
   }
 
@@ -63,7 +64,7 @@ export default function Categoria() {
       n === 0
         ? 'Esta acción no se puede deshacer.'
         : `${n === 1 ? '1 movimiento quedará' : `${n} movimientos quedarán`} sin categoría. Los movimientos no se borran.`;
-    Alert.alert(`¿Eliminar «${name}»?`, effect, [
+    showAlert(`¿Eliminar «${name}»?`, effect, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -73,7 +74,7 @@ export default function Categoria() {
             await deleteCategory(db, categoryId);
             router.back();
           } catch {
-            Alert.alert('No se pudo eliminar', 'Intenta de nuevo.');
+            showAlert('No se pudo eliminar', 'Intenta de nuevo.');
           }
         },
       },

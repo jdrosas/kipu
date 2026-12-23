@@ -124,11 +124,11 @@ export function FilterSheet({ initial, onApply, onClose }: Props) {
       {/* La barra flotante de las pestañas queda por encima de esta capa: el pie se sube para no quedar tapado. */}
       <View style={[styles.footer, { borderTopColor: c.border, paddingBottom: space.md + tabSpace }]}>
         <View style={styles.half}>
-          {/* «Limpiar» solo quita los criterios de este panel; el texto y el mes se manejan en la pantalla */}
+          {/* «Limpiar» solo quita los criterios de este panel; el texto, el mes y el rango se manejan en la pantalla */}
           <Button
             label="Limpiar"
             variant="outline"
-            onPress={() => setDraft({ ...NO_FILTER, text: draft.text, month: draft.month })}
+            onPress={() => setDraft({ ...NO_FILTER, text: draft.text, month: draft.month, range: draft.range })}
           />
         </View>
         <View style={styles.half}>

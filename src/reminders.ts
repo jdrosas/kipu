@@ -4,6 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { formatCOP, formatDate } from '@/format';
+import { withoutLock } from '@/lock';
 import { notifyAt } from '@/recurrence';
 import { getSchedules } from '@/schedules';
 
@@ -41,7 +42,7 @@ export async function requestNotificationPermission(): Promise<PermissionResult>
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return { granted: true, detail: `ya concedido${channelError ? '; canal propio no disponible' : ''}` };
     if (!current.canAskAgain) return { granted: false, detail: `el sistema bloqueó preguntar de nuevo (estado: ${current.status})` };
-    const asked = await Notifications.requestPermissionsAsync();
+    const asked = await withoutLock(() => Notifications.requestPermissionsAsync());
     return { granted: asked.granted, detail: `respuesta del sistema: ${asked.status}` };
   } catch (e) {
     console.warn('requestNotificationPermission', e);

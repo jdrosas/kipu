@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ListScreen } from '@/components/ListScreen';
+import { showAlert } from '@/dialogs';
 import { dayLabel, formatCOP } from '@/format';
 import { frequencyLabel } from '@/recurrence';
 import { sendTestNotification } from '@/reminders';
@@ -44,14 +45,14 @@ export default function Habituales() {
   async function test() {
     try {
       const r = await sendTestNotification();
-      Alert.alert(
+      showAlert(
         r.granted ? 'Aviso de prueba' : 'Avisos desactivados',
         r.granted
           ? 'En unos 5 segundos debe llegarte una notificación. Si no llega, revisa que las notificaciones de esta app estén activas en los ajustes del teléfono.'
           : `No hay permiso para enviarte notificaciones. Actívalo en los ajustes del teléfono (Aplicaciones → Expo Go, o Kipu si ya la instalaste → Notificaciones).\n\nDetalle: ${r.detail}`,
       );
     } catch (e) {
-      Alert.alert('No se pudo enviar el aviso', `Detalle: ${e instanceof Error ? e.message : String(e)}`);
+      showAlert('No se pudo enviar el aviso', `Detalle: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

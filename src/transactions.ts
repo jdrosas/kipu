@@ -36,33 +36,38 @@ const LIST_SQL = `
   LEFT JOIN accounts ta ON ta.id = t.to_account_id
   LEFT JOIN categories c ON c.id = t.category_id`;
 
+// Rango de fechas [start, end) con end EXCLUSIVO (igual que monthRange/rangeOf). `label` es solo para mostrarlo.
+export type TxRange = { start: string; end: string; label: string };
+
 // Filtros de la lista de movimientos. `null` = sin filtrar por ese criterio.
 export type TxFilter = {
   text: string; // se busca en el comentario
   month: number | null; // desplazamiento de mes (0 = el actual); null = todo el tiempo
+  range: TxRange | null; // rango arbitrario (viene de Inicio); si existe, manda sobre `month`
   kind: TxKind | null;
   accountId: number | null; // en una transferencia coincide tanto la cuenta de origen como la de destino
-  categoryId: number | 'none' | null; // 'none' = movimientos sin categoría
+  categoryId: number | 'none' | null; // 'none' (centinela) = sin categoría, igual que «Sin categoría» en Inicio
   tagId: number | null;
 };
 
-export const NO_FILTER: TxFilter = { text: '', month: null, kind: null, accountId: null, categoryId: null, tagId: null };
+export const NO_FILTER: TxFilter = { text: '', month: null, range: null, kind: null, accountId: null, categoryId: null, tagId: null };
 
 // Cuántos criterios del panel «Filtros» están activos (el texto y el mes tienen su propio control en pantalla).
 export const panelFilterCount = (f: TxFilter) =>
   [f.kind, f.accountId, f.categoryId, f.tagId].filter((v) => v !== null).length;
 
-export const hasFilter = (f: TxFilter) => f.text.trim() !== '' || f.month !== null || panelFilterCount(f) > 0;
+export const hasFilter = (f: TxFilter) => f.text.trim() !== '' || f.month !== null || f.range !== null || panelFilterCount(f) > 0;
 
 // Todo va con parámetros (?): lo que escribe el usuario nunca se concatena en el SQL.
 function buildWhere(f: TxFilter) {
   const conds: string[] = [];
   const params: (string | number)[] = [];
 
-  if (f.month !== null) {
-    const { start, end } = monthRange(f.month); // el rango sobre `date` usa el índice idx_tx_date
+  // El rango propio manda sobre el mes. Ambos filtran `date` con [start, end), lo que usa el índice idx_tx_date.
+  const dates = f.range ?? (f.month !== null ? monthRange(f.month) : null);
+  if (dates) {
     conds.push('t.date >= ? AND t.date < ?');
-    params.push(start, end);
+    params.push(dates.start, dates.end);
   }
   const text = f.text.trim();
   if (text) {
@@ -75,7 +80,8 @@ function buildWhere(f: TxFilter) {
     params.push(f.kind);
   }
   if (f.accountId !== null) {
-    conds.push('(t.account_id = ? OR t.to_account_id = ?)');
+    // El destino solo cuenta en transferencias: un gasto/ingreso nunca coincide por to_account_id (como en Inicio).
+    conds.push("(t.account_id = ? OR (t.kind = 'transfer' AND t.to_account_id = ?))");
     params.push(f.accountId, f.accountId);
   }
   if (f.categoryId === 'none') conds.push("t.category_id IS NULL AND t.kind <> 'transfer'");

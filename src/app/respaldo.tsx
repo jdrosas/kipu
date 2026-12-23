@@ -4,13 +4,15 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackupError, createBackup, parseBackup, restoreBackup } from '@/backup';
 import { Button } from '@/components/Button';
 import { SCHEMA_VERSION } from '@/db';
+import { showAlert } from '@/dialogs';
 import { formatDate, todayISO } from '@/format';
 import type { IconName } from '@/icons';
+import { withoutLock } from '@/lock';
 import { syncNotifications } from '@/reminders';
 import { radius, space, useTheme } from '@/theme';
 
@@ -40,17 +42,17 @@ export default function Respaldo() {
     setBusy(true);
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('No disponible', 'Este teléfono no permite compartir archivos desde Kipu.');
+        showAlert('No disponible', 'Este teléfono no permite compartir archivos desde Kipu.');
         return;
       }
       const json = await createBackup(db, SCHEMA_VERSION);
       const file = new File(Paths.cache, `kipu-respaldo-${todayISO()}.json`);
       file.create({ overwrite: true });
       await file.write(json);
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Guardar respaldo de Kipu' });
+      await withoutLock(() => Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Guardar respaldo de Kipu' }));
     } catch (e) {
       console.error('exportBackup', e);
-      Alert.alert('No se pudo exportar', `Intenta de nuevo.\n\nDetalle: ${e instanceof Error ? e.message : String(e)}`);
+      showAlert('No se pudo exportar', `Intenta de nuevo.\n\nDetalle: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setBusy(false);
     }
@@ -59,7 +61,7 @@ export default function Respaldo() {
   async function importBackup() {
     setBusy(true);
     try {
-      const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      const picked = await withoutLock(() => DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true }));
       if (picked.canceled) return;
       const asset = picked.assets[0];
       if (asset.size !== undefined && asset.size > MAX_BYTES) {
@@ -80,7 +82,7 @@ export default function Respaldo() {
       const dated = /^\d{4}-\d{2}-\d{2}$/.test(day) ? `, exportado el ${formatDate(day)}` : '';
 
       const confirmed = await new Promise<boolean>((resolve) =>
-        Alert.alert(
+        showAlert(
           '¿Reemplazar tus datos?',
           `El respaldo tiene ${plural(accounts, 'cuenta', 'cuentas')} y ${plural(transactions, 'movimiento', 'movimientos')}${dated}.\n\n` +
             `Ahora tienes ${plural(now?.accounts ?? 0, 'cuenta', 'cuentas')} y ${plural(now?.transactions ?? 0, 'movimiento', 'movimientos')}. ` +
@@ -90,17 +92,16 @@ export default function Respaldo() {
             { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Reemplazar mis datos', style: 'destructive', onPress: () => resolve(true) },
           ],
-          { cancelable: true, onDismiss: () => resolve(false) },
         ),
       );
       if (!confirmed) return;
 
       await restoreBackup(db, backup);
       await syncNotifications(db); // los pagos habituales del respaldo traen sus propias fechas: se reprograman los avisos
-      Alert.alert('Respaldo importado', `Se cargaron ${plural(accounts, 'cuenta', 'cuentas')} y ${plural(transactions, 'movimiento', 'movimientos')}.`);
+      showAlert('Respaldo importado', `Se cargaron ${plural(accounts, 'cuenta', 'cuentas')} y ${plural(transactions, 'movimiento', 'movimientos')}.`);
     } catch (e) {
       console.error('importBackup', e);
-      Alert.alert(
+      showAlert(
         'No se pudo importar',
         e instanceof BackupError
           ? e.message

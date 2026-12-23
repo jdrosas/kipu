@@ -1,14 +1,14 @@
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { useCategories } from '@/categories';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { formatDate, formatNumber, fromISODate, toISODate, todayISO } from '@/format';
+import { pickDate, showAlert } from '@/dialogs';
+import { formatDate, formatNumber, toISODate, todayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { FREQUENCIES, NOTIFY_OPTIONS, type Frequency } from '@/recurrence';
 import { requestNotificationPermission, syncNotifications } from '@/reminders';
@@ -78,9 +78,10 @@ export default function Habitual() {
     setCategoryId(null); // las categorías de gasto y de ingreso son distintas
   };
   const onAmountChange = (t: string) => setDigits(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12));
-  // ponytail: solo Android por ahora (igual que en el formulario de movimientos)
-  const pickDate = () =>
-    DateTimePickerAndroid.open({ value: fromISODate(date), mode: 'date', onValueChange: (_e, d) => setDate(toISODate(d)) });
+  const openCalendar = async () => {
+    const picked = await pickDate(date); // calendario propio; null = canceló
+    if (picked) setDate(picked);
+  };
 
   async function save() {
     setSubmitted(true);
@@ -105,20 +106,20 @@ export default function Habitual() {
       const allowed = active ? (await requestNotificationPermission()).granted : true;
       await syncNotifications(db);
       if (!allowed) {
-        Alert.alert(
+        showAlert(
           'Avisos desactivados',
           'Se guardó, pero Kipu no tiene permiso para enviarte notificaciones. Seguirás viendo lo vencido en «Pendientes» de Inicio. Puedes activarlas en los ajustes del teléfono.',
         );
       }
       router.back();
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.');
+      showAlert('No se pudo guardar', 'Intenta de nuevo.');
     }
   }
 
   function remove() {
     if (!scheduleId) return;
-    Alert.alert(`¿Eliminar «${title}»?`, 'Dejará de avisarte. Los movimientos ya registrados no se borran.', [
+    showAlert(`¿Eliminar «${title}»?`, 'Dejará de avisarte. Los movimientos ya registrados no se borran.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -129,7 +130,7 @@ export default function Habitual() {
             await syncNotifications(db);
             router.back();
           } catch {
-            Alert.alert('No se pudo eliminar', 'Intenta de nuevo.');
+            showAlert('No se pudo eliminar', 'Intenta de nuevo.');
           }
         },
       },
@@ -238,7 +239,7 @@ export default function Habitual() {
       <View style={styles.chips}>
         <Chip label="Hoy" selected={date === todayISO()} onPress={() => setDate(todayISO())} />
         <Chip label="Mañana" selected={date === tomorrowISO()} onPress={() => setDate(tomorrowISO())} />
-        <Chip label={isCustomDate ? formatDate(date) : 'Otra fecha'} icon="calendar-outline" selected={isCustomDate} onPress={pickDate} />
+        <Chip label={isCustomDate ? formatDate(date) : 'Otra fecha'} icon="calendar-outline" selected={isCustomDate} onPress={openCalendar} />
       </View>
 
       <Text style={[styles.label, { color: c.textMuted }]}>Avisarme</Text>

@@ -1,14 +1,14 @@
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAccounts } from '@/accounts';
 import { useCategories } from '@/categories';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { formatDate, formatNumber, fromISODate, toISODate, todayISO, yesterdayISO } from '@/format';
+import { pickDate, showAlert } from '@/dialogs';
+import { formatDate, formatNumber, todayISO, yesterdayISO } from '@/format';
 import type { IconName } from '@/icons';
 import { syncNotifications } from '@/reminders';
 import { getSchedule } from '@/schedules';
@@ -107,9 +107,10 @@ export default function Movimiento() {
     setTagIds((prev) => (prev.includes(tid) ? prev.filter((x) => x !== tid) : [...prev, tid]));
   const onAmountChange = (t: string) => setDigits(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12));
 
-  // ponytail: solo Android por ahora; en iOS se usará el componente <DateTimePicker/> cuando lleguemos allí.
-  const pickDate = () =>
-    DateTimePickerAndroid.open({ value: fromISODate(date), mode: 'date', onValueChange: (_e, d) => setDate(toISODate(d)) });
+  const openCalendar = async () => {
+    const picked = await pickDate(date); // calendario propio; null = canceló
+    if (picked) setDate(picked);
+  };
 
   async function save() {
     setSubmitted(true);
@@ -133,13 +134,13 @@ export default function Movimiento() {
       if (scheduleId) await syncNotifications(db); // el pago avanzó de fecha: se reprograma su aviso
       router.back();
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.');
+      showAlert('No se pudo guardar', 'Intenta de nuevo.');
     }
   }
 
   function remove() {
     if (!txId) return;
-    Alert.alert('¿Eliminar este movimiento?', 'Se ajustará el saldo de la cuenta. Esta acción no se puede deshacer.', [
+    showAlert('¿Eliminar este movimiento?', 'Se ajustará el saldo de la cuenta. Esta acción no se puede deshacer.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -149,7 +150,7 @@ export default function Movimiento() {
             await deleteTransaction(db, txId);
             router.back();
           } catch {
-            Alert.alert('No se pudo eliminar', 'Intenta de nuevo.');
+            showAlert('No se pudo eliminar', 'Intenta de nuevo.');
           }
         },
       },
@@ -260,7 +261,7 @@ export default function Movimiento() {
           label={isCustomDate ? formatDate(date) : 'Otra fecha'}
           icon="calendar-outline"
           selected={isCustomDate}
-          onPress={pickDate}
+          onPress={openCalendar}
         />
       </View>
 

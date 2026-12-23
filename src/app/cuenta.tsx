@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { getAccount, saveAccount, setArchived } from '@/accounts';
 import { COLOR_PRESETS } from '@/color';
@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { ColorPicker } from '@/components/ColorPicker';
 import { IconPicker } from '@/components/IconPicker';
+import { showAlert } from '@/dialogs';
 import { formatCOP, formatNumber } from '@/format';
 import { ACCOUNT_ICONS, DEFAULT_ACCOUNT_ICON } from '@/icons';
 import { radius, space, useTheme } from '@/theme';
@@ -57,7 +58,7 @@ export default function Cuenta() {
       await saveAccount(db, { name: name.trim(), icon, color, initial_balance }, accountId);
       router.back();
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.');
+      showAlert('No se pudo guardar', 'Intenta de nuevo.');
     }
   }
 
@@ -68,11 +69,11 @@ export default function Cuenta() {
         await setArchived(db, accountId, !archived);
         router.back();
       } catch {
-        Alert.alert('No se pudo completar', 'Intenta de nuevo.');
+        showAlert('No se pudo completar', 'Intenta de nuevo.');
       }
     };
     if (archived) return run();
-    Alert.alert(
+    showAlert(
       `¿Archivar «${name}»?`,
       'Dejará de sumar en tu saldo total. Sus movimientos se conservan y puedes restaurarla desde Cuentas.',
       [{ text: 'Cancelar', style: 'cancel' }, { text: 'Archivar', style: 'destructive', onPress: run }],
