@@ -85,6 +85,11 @@ const MIGRATIONS: string[] = [
     ('Inversiones', 'income', '#0EA5E9', 'trending-up'),
     ('Otros ingresos', 'income', '#84CC16', 'add-circle');
   `,
+
+  // v2: el usuario elige un símbolo (columna icon) en vez de un tipo de cuenta
+  `
+  ALTER TABLE accounts DROP COLUMN type;
+  `,
 ];
 
 // Se ejecuta una vez al abrir la app (SQLiteProvider.onInit): crea o actualiza el esquema.
