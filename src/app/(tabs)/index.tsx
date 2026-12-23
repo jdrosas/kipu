@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccounts } from '@/accounts';
 import { AccountRow } from '@/components/AccountRow';
+import { Fab } from '@/components/Fab';
 import { formatCOP } from '@/format';
 import { radius, space, useTheme } from '@/theme';
 
@@ -51,13 +52,15 @@ export default function Inicio() {
           ))
         )}
       </ScrollView>
+
+      <Fab label="Nuevo movimiento" onPress={() => router.push('/movimiento')} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: space.md, gap: space.sm },
+  content: { padding: space.md, paddingBottom: 96, gap: space.sm }, // espacio para que el botón + no tape nada
   title: { fontSize: 28, fontWeight: '700' },
   total: { borderRadius: radius.lg, padding: space.lg, gap: space.xs, marginVertical: space.sm },
   totalLabel: { color: '#FFFFFFCC', fontSize: 14 },
